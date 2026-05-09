@@ -21,6 +21,8 @@ BLECombo bleCombo("MomoCoderGGKP");
 #define I2C_SCL 1
 #define I2C_SDA 2
 
+#include "BlePage.h"
+#include "BondNicknames.h"
 #include "Display.h"
 #include "Icons.h"
 #include "Keypad.h"
@@ -99,6 +101,12 @@ void transitionTo(ConnState newState) {
       adv->start();
     }
   }
+
+  // Refresh the BLE page whenever bonds may have changed: a successful
+  // pair always lands in Connected, and forgetAllBonds wipes them.
+  if (newState == ConnState::Connected) {
+    blePageRefresh();
+  }
 }
 
 void updateConnState() {
@@ -150,6 +158,7 @@ void forgetAllBonds() {
   Serial.println("[INFO]: Wiping all BLE bonds");
   disconnectActivePeer();
   NimBLEDevice::deleteAllBonds();
+  blePageRefresh();
   transitionTo(ConnState::Discoverable);
 }
 
@@ -186,8 +195,10 @@ void setup(void) {
   mpuWake();
 
   wifiConfigsBegin();
+  bondNicknamesBegin();
   settingsBegin();
   wifiPageRefresh();
+  blePageRefresh();
   displaySetup(I2C_SDA, I2C_SCL);
 }
 
@@ -209,6 +220,10 @@ struct DisplayState {
   int8_t   wifiHighlight;
   uint16_t wifiActiveIdx;
   uint16_t wifiCount;
+  uint16_t blePickerPage;
+  int8_t   bleHighlight;
+  uint16_t bleActiveIdx;
+  uint16_t bleCount;
   uint8_t  setupState;       // (uint8_t)WifiSetupState
   uint16_t setupPickerPage;  // valid only in PickingSsid
   int8_t   setupHighlight;   // valid only in PickingSsid
@@ -222,6 +237,10 @@ struct DisplayState {
            wifiHighlight  != o.wifiHighlight  ||
            wifiActiveIdx  != o.wifiActiveIdx  ||
            wifiCount      != o.wifiCount      ||
+           blePickerPage  != o.blePickerPage  ||
+           bleHighlight   != o.bleHighlight   ||
+           bleActiveIdx   != o.bleActiveIdx   ||
+           bleCount       != o.bleCount       ||
            setupState     != o.setupState     ||
            setupPickerPage!= o.setupPickerPage||
            setupHighlight != o.setupHighlight ||
@@ -254,6 +273,10 @@ void renderStatusScreen(ConnState s) {
 void renderPage(const DisplayState &s) {
   if (s.page == Page::Wifi) {
     wifiPageRender();
+    return;
+  }
+  if (s.page == Page::BLE) {
+    blePageRender();
     return;
   }
   const PageDef &def = pageDefs[static_cast<int>(s.page)];
@@ -291,14 +314,18 @@ void printPage() {
   static DisplayState last = {ConnState::Booting, Page::Mouse,
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
+                              0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFF, 0xFFFF, -2, 0xFF};
   WifiPageDigest wd = wifiPageGetDigest();
+  BlePageDigest  bd = blePageGetDigest();
   WifiSetupDigest sd = wifiSetupGetDigest();
   DisplayState now = {connState, currentPage,
                       scrollEnabled, dragEnabled,
                       mouseSensitivity, mouseMoveDelay,
                       wd.pageIdx, wd.highlightSlot,
                       wd.activeIdx, wd.count,
+                      bd.pageIdx, bd.highlightSlot,
+                      bd.activeIdx, bd.count,
                       sd.state, sd.pickerPage, sd.highlight,
                       sd.showQr};
   if (now != last) {

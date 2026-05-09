@@ -1,6 +1,7 @@
 #include "Pages.h"
 #include "Keypad.h"
 #include <BLECombo.h>
+#include "BlePage.h"
 #include "Icons.h"
 #include "ListPicker.h"
 #include "Settings.h"
@@ -104,11 +105,26 @@ static const Binding wifiBindings[] = {
   {0, {ActionKind::ListPickerSlot,    {.slot = 3}}},
 };
 
+// Page::BLE — saved BLE bonds as a list-picker. Identical button
+// vocabulary to the Wifi page; dispatch routes through BlePage.
+static const Binding bleBindings[] = {
+  {0, {ActionKind::ListPickerSlot,    {.slot = 0}}},
+  {0, {ActionKind::NavPrev,           {}}},
+  {0, {ActionKind::ListPickerSlot,    {.slot = 1}}},
+  {0, {ActionKind::ListPickerLeft,    {}}},
+  {0, {ActionKind::ListPickerConfirm, {}}},
+  {0, {ActionKind::ListPickerRight,   {}}},
+  {0, {ActionKind::ListPickerSlot,    {.slot = 2}}},
+  {0, {ActionKind::NavNext,           {}}},
+  {0, {ActionKind::ListPickerSlot,    {.slot = 3}}},
+};
+
 const PageDef pageDefs[NUM_PAGES] = {
   {Page::Mouse,    mouseBindings,    9},
   {Page::Media,    mediaBindings,    9},
   {Page::Remote,   remoteBindings,   9},
   {Page::Wifi,     wifiBindings,     9},
+  {Page::BLE,      bleBindings,      9},
   {Page::Settings, settingsBindings, 9},
 };
 
@@ -141,6 +157,7 @@ const Binding* findBinding(Page page, int button) {
 static ListPickerView* currentListPickerView() {
   switch (currentPage) {
     case Page::Wifi: return wifiPageGetView();
+    case Page::BLE:  return blePageGetView();
     default:         return nullptr;
   }
 }
@@ -219,6 +236,7 @@ void executeAction(const Action& a) {
     // Confirm dispatches by item kind, so it stays page-specific.
     switch (currentPage) {
       case Page::Wifi: wifiPageOnConfirm(); break;
+      case Page::BLE:  blePageOnConfirm();  break;
       default: break;
     }
     break;
