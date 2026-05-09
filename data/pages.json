@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "pages": {
+    "mouse": [
+      {"icon": "circle_x",       "action": "key",          "key": "ESC"},
+      {"icon": "chevron_top",    "action": "nav_prev"},
+      {"icon": "loop",           "action": "toggle_scroll"},
+      {"icon": "target",         "action": "mouse_click",  "button": "left"},
+      {"icon": "menu",           "action": "mouse_click",  "button": "right"},
+      {"icon": "action_undo",    "action": "mouse_click",  "button": "back"},
+      {"icon": "move",           "action": "toggle_drag"},
+      {"icon": "chevron_bottom", "action": "nav_next"},
+      {"icon": "action_redo",    "action": "mouse_click",  "button": "forward"}
+    ],
+    "media": [
+      {"icon": "circle_x",            "action": "key",       "key": "ESC"},
+      {"icon": "chevron_top",         "action": "nav_prev"},
+      {"icon": "fullscreen_enter",    "action": "key",       "key": "F"},
+      {"icon": "media_skip_backward", "action": "key",       "key": "LEFT_ARROW"},
+      {"icon": "media_play",          "action": "media_key", "media": "PLAY_PAUSE"},
+      {"icon": "media_skip_forward",  "action": "key",       "key": "RIGHT_ARROW"},
+      {"icon": "volume_low",          "action": "media_key", "media": "VOLUME_DOWN"},
+      {"icon": "chevron_bottom",      "action": "nav_next"},
+      {"icon": "volume_high",         "action": "media_key", "media": "VOLUME_UP"}
+    ],
+    "remote": [
+      {"icon": "bookmark",       "action": "wifi_request", "url": "A"},
+      {"icon": "chevron_top",    "action": "nav_prev"},
+      {"icon": "badge",          "action": "wifi_request", "url": "B"},
+      {"icon": "arrow_left",     "action": "wifi_request", "url": "left"},
+      {"icon": "circle_check",   "action": "wifi_request", "url": "ok"},
+      {"icon": "arrow_right",    "action": "wifi_request", "url": "right"},
+      {"icon": "flag",           "action": "wifi_request", "url": "C"},
+      {"icon": "chevron_bottom", "action": "nav_next"},
+      {"icon": "tag",            "action": "wifi_request", "url": "D"}
+    ]
+  }
+}

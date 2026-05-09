@@ -27,6 +27,7 @@ BLECombo bleCombo("MomoCoderGGKP");
 #include "Icons.h"
 #include "Keypad.h"
 #include "Pages.h"
+#include "PagesConfig.h"
 #include "Settings.h"
 #include "WifiConfigs.h"
 #include "WifiPage.h"
@@ -196,6 +197,7 @@ void setup(void) {
 
   wifiConfigsBegin();
   bondNicknamesBegin();
+  pagesConfigBegin();
   settingsBegin();
   wifiPageRefresh();
   blePageRefresh();

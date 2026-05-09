@@ -4,6 +4,7 @@
 #include "BlePage.h"
 #include "Icons.h"
 #include "ListPicker.h"
+#include "PagesConfig.h"
 #include "Settings.h"
 #include "WifiRemote.h"
 #include "Display.h"
@@ -14,59 +15,11 @@
 //   slot 3 = LT  slot 4 = OK   slot 5 = RT
 //   slot 6 = C   slot 7 = DN   slot 8 = D
 // findBinding() exploits this to resolve a button to its binding in O(1).
-
-// Page::Mouse — air mouse with click bindings.
-//   A : ESC                UP: nav-prev          B : scroll toggle
-//   LT: left click         OK: right click       RT: browser back
-//   C : drag toggle        DN: nav-next          D : browser forward
-static const Binding mouseBindings[] = {
-  {ICON_CIRCLE_X,        {ActionKind::Key,          {.keyPtr = &KEY_ESC}}},
-  {ICON_CHEVRON_TOP,     {ActionKind::NavPrev,      {}}},
-  {ICON_LOOP,            {ActionKind::ToggleScroll, {}}},
-  {ICON_TARGET,          {ActionKind::MouseClick,   {.mouseBtn = MOUSE_LEFT}}},
-  {ICON_MENU,            {ActionKind::MouseClick,   {.mouseBtn = MOUSE_RIGHT}}},
-  {ICON_ACTION_UNDO,     {ActionKind::MouseClick,   {.mouseBtn = MOUSE_BACK}}},
-  {ICON_MOVE,            {ActionKind::ToggleDrag,   {}}},
-  {ICON_CHEVRON_BOTTOM,  {ActionKind::NavNext,      {}}},
-  {ICON_ACTION_REDO,     {ActionKind::MouseClick,   {.mouseBtn = MOUSE_FORWARD}}},
-};
-
-// 'f' is a literal byte — wrap once at file scope so the table can take its
-// address. Same trick for any future char-literal bindings.
-static const uint8_t KEY_F_LOWER = 'f';
-
-// Page::Media — keyboard / media keys.
-//   A : ESC          UP: nav-prev    B : 'f' (fullscreen)
-//   LT: left arrow   OK: play/pause  RT: right arrow
-//   C : vol down     DN: nav-next    D : vol up
-static const Binding mediaBindings[] = {
-  {ICON_CIRCLE_X,            {ActionKind::Key,      {.keyPtr   = &KEY_ESC}}},
-  {ICON_CHEVRON_TOP,         {ActionKind::NavPrev,  {}}},
-  {ICON_FULLSCREEN_ENTER,    {ActionKind::Key,      {.keyPtr   = &KEY_F_LOWER}}},
-  {ICON_MEDIA_SKIP_BACKWARD, {ActionKind::Key,      {.keyPtr   = &KEY_LEFT_ARROW}}},
-  {ICON_MEDIA_PLAY,          {ActionKind::MediaKey, {.mediaPtr = &KEY_MEDIA_PLAY_PAUSE}}},
-  {ICON_MEDIA_SKIP_FORWARD,  {ActionKind::Key,      {.keyPtr   = &KEY_RIGHT_ARROW}}},
-  {ICON_VOLUME_LOW,          {ActionKind::MediaKey, {.mediaPtr = &KEY_MEDIA_VOLUME_DOWN}}},
-  {ICON_CHEVRON_BOTTOM,      {ActionKind::NavNext,  {}}},
-  {ICON_VOLUME_HIGH,         {ActionKind::MediaKey, {.mediaPtr = &KEY_MEDIA_VOLUME_UP}}},
-};
-
-// Page::Remote — Wi-Fi HTTP remote (connect-on-press to momoggkp.vercel.app).
-// All non-nav buttons fire GET /buttonPress/<name>. UP/DN keep page nav.
-//   A : "A"          UP: nav-prev    B : "B"
-//   LT: "left"       OK: "ok"        RT: "right"
-//   C : "C"          DN: nav-next    D : "D"
-static const Binding remoteBindings[] = {
-  {ICON_BOOKMARK,        {ActionKind::WifiRequest, {.urlPart = "A"}}},
-  {ICON_CHEVRON_TOP,     {ActionKind::NavPrev,     {}}},
-  {ICON_BADGE,           {ActionKind::WifiRequest, {.urlPart = "B"}}},
-  {ICON_ARROW_LEFT,      {ActionKind::WifiRequest, {.urlPart = "left"}}},
-  {ICON_CIRCLE_CHECK,    {ActionKind::WifiRequest, {.urlPart = "ok"}}},
-  {ICON_ARROW_RIGHT,     {ActionKind::WifiRequest, {.urlPart = "right"}}},
-  {ICON_FLAG,            {ActionKind::WifiRequest, {.urlPart = "C"}}},
-  {ICON_CHEVRON_BOTTOM,  {ActionKind::NavNext,     {}}},
-  {ICON_TAG,             {ActionKind::WifiRequest, {.urlPart = "D"}}},
-};
+//
+// The Mouse, Media, and Remote tables are loaded from /pages.json on
+// boot (see PagesConfig). The pageDefs[] entries below point at the
+// runtime-populated arrays. Wifi/BLE/Settings stay compile-time —
+// those pages have functional roles where remapping doesn't make sense.
 
 // Page::Settings — air-mouse tuning + BLE re-pairing. Bottom row icons exist
 // but are not drawn: renderPage() replaces the bottom row with a "S:NNN D:NN"
@@ -120,9 +73,9 @@ static const Binding bleBindings[] = {
 };
 
 const PageDef pageDefs[NUM_PAGES] = {
-  {Page::Mouse,    mouseBindings,    9},
-  {Page::Media,    mediaBindings,    9},
-  {Page::Remote,   remoteBindings,   9},
+  {Page::Mouse,    mouseBindingsRt,  9},
+  {Page::Media,    mediaBindingsRt,  9},
+  {Page::Remote,   remoteBindingsRt, 9},
   {Page::Wifi,     wifiBindings,     9},
   {Page::BLE,      bleBindings,      9},
   {Page::Settings, settingsBindings, 9},
