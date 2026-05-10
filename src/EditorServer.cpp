@@ -153,6 +153,20 @@ static void dispatch(WiFiClient& cli, const Req& r) {
     }
     return;
   }
+  if (r.method == "POST" && r.path == "/api/reset") {
+    String em;
+    if (pagesConfigResetToDefaults(em)) {
+      sendJson(cli, 200, "OK", String("{\"ok\":true}"));
+    } else {
+      String body;
+      JsonDocument doc;
+      doc["ok"]    = false;
+      doc["error"] = em;
+      serializeJson(doc, body);
+      sendJson(cli, 500, "Internal Server Error", body);
+    }
+    return;
+  }
   send404(cli);
 }
 
