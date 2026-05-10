@@ -1,4 +1,5 @@
 #include "EditorServer.h"
+#include "PagesConfig.h"
 #include <Arduino.h>
 #include <WiFi.h>
 #include <WiFiServer.h>
@@ -94,6 +95,11 @@ static void sendStatus(WiFiClient& cli, int code, const char* phrase,
   cli.print(body);
 }
 
+static void sendJson(WiFiClient& cli, int code, const char* phrase,
+                     const String& body) {
+  sendStatus(cli, code, phrase, "application/json", body);
+}
+
 static void send404(WiFiClient& cli) {
   sendStatus(cli, 404, "Not Found", "text/plain", String("not found\n"));
 }
@@ -116,6 +122,18 @@ static void dispatch(WiFiClient& cli, const Req& r) {
                 r.method.c_str(), r.path.c_str(), (unsigned)r.contentLen);
   if (r.method == "GET" && r.path == "/") {
     serveRoot(cli);
+    return;
+  }
+  if (r.method == "GET" && r.path == "/api/pages") {
+    String body;
+    pagesConfigSerialize(body);
+    sendJson(cli, 200, "OK", body);
+    return;
+  }
+  if (r.method == "GET" && r.path == "/api/symbols") {
+    String body;
+    pagesConfigSymbolsJson(body);
+    sendJson(cli, 200, "OK", body);
     return;
   }
   send404(cli);
