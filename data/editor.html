@@ -17,9 +17,26 @@ button{padding:.5em 1em;font-size:1em;border:1px solid var(--border);
        background:#fff;border-radius:.4em;cursor:pointer}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
-.tabs{display:flex;gap:.4em;margin-bottom:.6em}
-.tabs button{flex:1}
-.tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tabs{display:flex;gap:.4em;margin-bottom:.6em;align-items:stretch}
+.tab{flex:1;display:flex;align-items:center;border:1px solid var(--border);
+     border-radius:.4em;background:#fff;overflow:hidden;min-width:0}
+.tab.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.tab-label{flex:1;padding:.5em .6em;font-size:1em;cursor:pointer;
+           white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tab.active .tab-label{background:var(--accent);color:#fff}
+.tab-rename{flex:1;padding:.4em .5em;font-size:1em;border:none;outline:none;
+            background:#fff;color:var(--fg);min-width:0;width:100%}
+.tab-controls{display:flex;align-items:center;border-left:1px solid var(--border)}
+.tab.active .tab-controls{border-left-color:rgba(255,255,255,.3)}
+.tab-btn{padding:.3em .45em;font-size:.85em;border:none;background:transparent;
+         cursor:pointer;color:var(--muted);border-radius:0}
+.tab.active .tab-btn{color:#fff}
+.tab-btn:hover:not(:disabled){background:rgba(0,0,0,.06)}
+.tab.active .tab-btn:hover:not(:disabled){background:rgba(255,255,255,.18)}
+.tab-btn:disabled{opacity:.3;cursor:default}
+.page-options{display:flex;align-items:center;gap:.5em;margin:.4em 0 .8em;
+              font-size:.9em;color:var(--fg)}
+.page-options input[type=checkbox]{width:1.1em;height:1.1em}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;
       margin:.6em 0}
 .cell{aspect-ratio:1/1;border:1px solid var(--border);border-radius:.4em;
@@ -57,6 +74,13 @@ input[type=file]{display:none}
 
 <div class="tabs" id="tabs"></div>
 <div class="grid" id="grid"></div>
+
+<div class="page-options" id="page-options" style="display:none">
+  <label>
+    <input type="checkbox" id="f-mouse-enabled">
+    Air mouse active on this page
+  </label>
+</div>
 
 <div class="form" id="form" style="display:none">
   <div><strong>Selected: <span id="sel-label">—</span></strong></div>
@@ -140,18 +164,20 @@ const ICONS = {
 };
 
 const SLOT_LABELS = ['A','UP','B','LT','OK','RT','C','DN','D'];
-const PAGE_NAMES = ['mouse','media','remote'];
 const PARAM_FIELD = {
   key:           'key',
   media_key:     'media',
   mouse_click:   'button',
   wifi_request:  'url',
 };
+const NAME_MAX = 15;  // matches char[16] on the firmware side
+const V1_DEFAULT_NAMES = ['Mouse','Media','Remote'];
 
 let symbols = null;
 let model = null;
-let currentPage = 'mouse';
+let currentPage = 0;   // index into model.user_pages
 let currentSlot = 0;
+let renamingTab = -1;  // -1 = no rename in progress
 
 function el(id){ return document.getElementById(id); }
 
@@ -162,22 +188,136 @@ function showBanner(kind, text) {
   if (kind === 'toast') setTimeout(() => b.className = 'banner', 2000);
 }
 
+// Some firmwares may still emit v1 over /api/pages. Coerce to v2 in JS so
+// the UI session is uniform; on save we send v2 — the server's parser
+// accepts both, so this is forward-compat insurance only.
+function normaliseModel(m) {
+  if (m && Array.isArray(m.user_pages)) return m;
+  if (m && m.pages) {
+    const keys = ['mouse','media','remote'];
+    return {
+      version: 2,
+      user_pages: keys.map((k, i) => ({
+        name: V1_DEFAULT_NAMES[i],
+        mouse_enabled: i === 0,
+        slots: m.pages[k] || [],
+      })),
+    };
+  }
+  return { version: 2, user_pages: [] };
+}
+
+function clampCurrentPage() {
+  const n = model.user_pages.length;
+  if (currentPage < 0) currentPage = 0;
+  if (currentPage >= n) currentPage = Math.max(0, n - 1);
+}
+
 function buildTabs() {
   const t = el('tabs');
   t.innerHTML = '';
-  PAGE_NAMES.forEach(name => {
-    const b = document.createElement('button');
-    b.textContent = name[0].toUpperCase() + name.slice(1);
-    b.onclick = () => { currentPage = name; currentSlot = 0; render(); };
-    if (name === currentPage) b.classList.add('active');
-    t.appendChild(b);
+  model.user_pages.forEach((p, i) => {
+    const tab = document.createElement('div');
+    tab.className = 'tab' + (i === currentPage ? ' active' : '');
+
+    if (renamingTab === i) {
+      const inp = document.createElement('input');
+      inp.type = 'text';
+      inp.maxLength = NAME_MAX;
+      inp.className = 'tab-rename';
+      inp.value = p.name || '';
+      const commit = () => {
+        const v = inp.value.trim().slice(0, NAME_MAX);
+        if (v) p.name = v;
+        renamingTab = -1;
+        render();
+      };
+      const cancel = () => { renamingTab = -1; render(); };
+      inp.onblur = commit;
+      inp.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+      };
+      tab.appendChild(inp);
+      // Defer focus until after this render frame.
+      setTimeout(() => { inp.focus(); inp.select(); }, 0);
+    } else {
+      const lbl = document.createElement('div');
+      lbl.className = 'tab-label';
+      lbl.textContent = p.name || `Page ${i+1}`;
+      lbl.onclick = () => {
+        if (currentPage !== i) {
+          currentPage = i; currentSlot = 0;
+        }
+        render();
+      };
+      tab.appendChild(lbl);
+    }
+
+    // Controls — only show on the active tab to keep the strip clean.
+    if (i === currentPage && renamingTab !== i) {
+      const ctl = document.createElement('div');
+      ctl.className = 'tab-controls';
+
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'tab-btn';
+      renameBtn.title = 'Rename';
+      renameBtn.textContent = '✎';  // pencil
+      renameBtn.onclick = (e) => {
+        e.stopPropagation();
+        renamingTab = i; render();
+      };
+      ctl.appendChild(renameBtn);
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'tab-btn';
+      upBtn.title = 'Move earlier';
+      upBtn.textContent = '←';
+      upBtn.disabled = (i === 0);
+      upBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (i === 0) return;
+        const arr = model.user_pages;
+        [arr[i-1], arr[i]] = [arr[i], arr[i-1]];
+        currentPage = i - 1;
+        render();
+      };
+      ctl.appendChild(upBtn);
+
+      const dnBtn = document.createElement('button');
+      dnBtn.type = 'button';
+      dnBtn.className = 'tab-btn';
+      dnBtn.title = 'Move later';
+      dnBtn.textContent = '→';
+      dnBtn.disabled = (i === model.user_pages.length - 1);
+      dnBtn.onclick = (e) => {
+        e.stopPropagation();
+        const arr = model.user_pages;
+        if (i >= arr.length - 1) return;
+        [arr[i], arr[i+1]] = [arr[i+1], arr[i]];
+        currentPage = i + 1;
+        render();
+      };
+      ctl.appendChild(dnBtn);
+
+      tab.appendChild(ctl);
+    }
+
+    t.appendChild(tab);
   });
+}
+
+function currentSlots() {
+  const p = model.user_pages[currentPage];
+  return (p && p.slots) || [];
 }
 
 function renderGrid() {
   const g = el('grid');
   g.innerHTML = '';
-  const page = model.pages[currentPage] || [];
+  const page = currentSlots();
   for (let i = 0; i < 9; i++) {
     const cell = document.createElement('div');
     cell.className = 'cell' + (i === currentSlot ? ' active' : '');
@@ -207,12 +347,24 @@ function renderGrid() {
   }
 }
 
+function renderPageOptions() {
+  const p = model.user_pages[currentPage];
+  if (!p) { el('page-options').style.display = 'none'; return; }
+  el('page-options').style.display = 'flex';
+  const cb = el('f-mouse-enabled');
+  cb.checked = !!p.mouse_enabled;
+  cb.onchange = () => { p.mouse_enabled = cb.checked; };
+}
+
 function renderForm() {
   const f = el('form');
+  const slots = currentSlots();
+  if (!slots.length) { f.style.display = 'none'; return; }
   f.style.display = 'block';
+  const pageName = (model.user_pages[currentPage] || {}).name || '';
   el('sel-label').textContent =
-    `${currentPage} / ${SLOT_LABELS[currentSlot]} (slot ${currentSlot})`;
-  const b = model.pages[currentPage][currentSlot];
+    `${pageName} / ${SLOT_LABELS[currentSlot]} (slot ${currentSlot})`;
+  const b = slots[currentSlot];
 
   const iconSel = el('f-icon');
   iconSel.innerHTML = '';
@@ -288,8 +440,10 @@ function renderForm() {
 
 function render() {
   if (!symbols || !model) return;
+  clampCurrentPage();
   buildTabs();
   renderGrid();
+  renderPageOptions();
   renderForm();
 }
 
@@ -299,7 +453,9 @@ async function load() {
       fetch('/api/symbols').then(r => r.json()),
       fetch('/api/pages').then(r => r.json()),
     ]);
-    symbols = s; model = p;
+    symbols = s; model = normaliseModel(p);
+    model.version = 2;  // ensure save sends v2 even if firmware emitted v1
+    currentPage = 0; currentSlot = 0; renamingTab = -1;
     render();
   } catch (e) {
     showBanner('error', 'Failed to load: ' + e);
@@ -339,8 +495,13 @@ el('import').onchange = e => {
   reader.onload = () => {
     try {
       const parsed = JSON.parse(reader.result);
-      if (!parsed.pages) throw new Error('not a pages.json');
-      model = parsed; render();
+      if (!parsed.user_pages && !parsed.pages) {
+        throw new Error('not a pages.json');
+      }
+      model = normaliseModel(parsed);
+      model.version = 2;
+      currentPage = 0; currentSlot = 0; renamingTab = -1;
+      render();
       showBanner('toast', 'Imported (click Save to persist)');
     } catch (err) {
       showBanner('error', 'Import failed: ' + err);

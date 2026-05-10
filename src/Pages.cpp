@@ -91,10 +91,14 @@ static const Binding editorBindings[] = {
   {0,                   {ActionKind::None,         {}}},
 };
 
+// First three entries point into the runtime userPages[] array, which is
+// loaded from /pages.json by PagesConfig. The Page::Mouse / Media / Remote
+// enum names are retained as rotation slot labels — Phase 1 keeps the count
+// at 3 user pages, but each can be renamed and reordered in the editor.
 const PageDef pageDefs[NUM_PAGES] = {
-  {Page::Mouse,    mouseBindingsRt,  9},
-  {Page::Media,    mediaBindingsRt,  9},
-  {Page::Remote,   remoteBindingsRt, 9},
+  {Page::Mouse,    userPages[0].slots, 9},
+  {Page::Media,    userPages[1].slots, 9},
+  {Page::Remote,   userPages[2].slots, 9},
   {Page::Editor,   editorBindings,   9},
   {Page::Wifi,     wifiBindings,     9},
   {Page::BLE,      bleBindings,      9},

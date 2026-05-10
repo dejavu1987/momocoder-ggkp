@@ -322,10 +322,17 @@ void renderPage(const DisplayState &s) {
     char buf[16];
     snprintf(buf, sizeof(buf), "S:%d D:%d", s.sensitivity, s.moveDelay);
     u8g2.drawStr(0, 46, buf);
-  } else if (s.page == Page::Mouse && (s.scroll || s.drag)) {
-    u8g2.setFont(u8g2_font_5x7_tr);
-    if (s.scroll) u8g2.drawStr(0, 6, "S");
-    if (s.drag) u8g2.drawStr(8, 6, "D");
+  } else {
+    // Show the scroll / drag overlay on any user page that has mouse
+    // enabled — those toggles only meaningfully apply while the air mouse
+    // is active.
+    int pageIdx = (int)s.page;
+    if (pageIdx < 3 && userPages[pageIdx].mouseEnabled &&
+        (s.scroll || s.drag)) {
+      u8g2.setFont(u8g2_font_5x7_tr);
+      if (s.scroll) u8g2.drawStr(0, 6, "S");
+      if (s.drag) u8g2.drawStr(8, 6, "D");
+    }
   }
 
   u8g2.sendBuffer();
@@ -372,7 +379,12 @@ void loop(void) {
   wifiSetupTick();
   editorPageTick();
 
-  mouseEnabled = (currentPage == Page::Mouse || currentPage == Page::Settings);
+  // Settings always wakes the MPU (so sensitivity/delay tuning gives live
+  // feedback). Otherwise air-mouse runs only when the active user page has
+  // mouse_enabled set in /pages.json (default: first user page only).
+  int pageIdx = (int)currentPage;
+  mouseEnabled = (currentPage == Page::Settings) ||
+                 (pageIdx < 3 && userPages[pageIdx].mouseEnabled);
 
   static bool prevMouseEnabled = true;  // setup() already woke the MPU
   if (mouseEnabled != prevMouseEnabled) {

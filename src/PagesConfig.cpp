@@ -6,10 +6,8 @@
 #include <LittleFS.h>
 #include <string.h>
 
-// Runtime binding arrays — public for Pages.cpp's pageDefs[] to reference.
-Binding mouseBindingsRt[9];
-Binding mediaBindingsRt[9];
-Binding remoteBindingsRt[9];
+// Runtime user-page array — public for Pages.cpp's pageDefs[] to reference.
+UserPage userPages[3];
 
 static uint16_t bindingsRev = 0;
 uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
@@ -19,47 +17,66 @@ uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
 // table.
 static const uint8_t KEY_F_LOWER = 'f';
 
-// Compiled-in default JSON. Written to FS on first boot. Kept in sync
-// with data/pages.json — `pio run -t buildfs && uploadfs` ships the
-// same content from the data/ directory for explicit FS provisioning.
+// Compiled-in default JSON (schema v2). Written to FS on first boot.
+// Kept in sync with data/pages.json — `pio run -t buildfs && uploadfs`
+// ships the same content from the data/ directory for explicit FS
+// provisioning. The icon/action content matches the previous v1
+// defaults; user_pages[0] is the (former) Mouse page with
+// mouse_enabled=true, [1] is Media, [2] is Remote.
 static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
-  "version": 1,
-  "pages": {
-    "mouse": [
-      {"icon": "circle_x",       "action": "key",          "key": "ESC"},
-      {"icon": "chevron_top",    "action": "nav_prev"},
-      {"icon": "loop",           "action": "toggle_scroll"},
-      {"icon": "target",         "action": "mouse_click",  "button": "left"},
-      {"icon": "menu",           "action": "mouse_click",  "button": "right"},
-      {"icon": "action_undo",    "action": "mouse_click",  "button": "back"},
-      {"icon": "move",           "action": "toggle_drag"},
-      {"icon": "chevron_bottom", "action": "nav_next"},
-      {"icon": "action_redo",    "action": "mouse_click",  "button": "forward"}
-    ],
-    "media": [
-      {"icon": "circle_x",            "action": "key",       "key": "ESC"},
-      {"icon": "chevron_top",         "action": "nav_prev"},
-      {"icon": "fullscreen_enter",    "action": "key",       "key": "F"},
-      {"icon": "media_skip_backward", "action": "key",       "key": "LEFT_ARROW"},
-      {"icon": "media_play",          "action": "media_key", "media": "PLAY_PAUSE"},
-      {"icon": "media_skip_forward",  "action": "key",       "key": "RIGHT_ARROW"},
-      {"icon": "volume_low",          "action": "media_key", "media": "VOLUME_DOWN"},
-      {"icon": "chevron_bottom",      "action": "nav_next"},
-      {"icon": "volume_high",         "action": "media_key", "media": "VOLUME_UP"}
-    ],
-    "remote": [
-      {"icon": "bookmark",       "action": "wifi_request", "url": "A"},
-      {"icon": "chevron_top",    "action": "nav_prev"},
-      {"icon": "badge",          "action": "wifi_request", "url": "B"},
-      {"icon": "arrow_left",     "action": "wifi_request", "url": "left"},
-      {"icon": "circle_check",   "action": "wifi_request", "url": "ok"},
-      {"icon": "arrow_right",    "action": "wifi_request", "url": "right"},
-      {"icon": "flag",           "action": "wifi_request", "url": "C"},
-      {"icon": "chevron_bottom", "action": "nav_next"},
-      {"icon": "tag",            "action": "wifi_request", "url": "D"}
-    ]
-  }
+  "version": 2,
+  "user_pages": [
+    {
+      "name": "Mouse",
+      "mouse_enabled": true,
+      "slots": [
+        {"icon": "circle_x",       "action": "key",          "key": "ESC"},
+        {"icon": "chevron_top",    "action": "nav_prev"},
+        {"icon": "loop",           "action": "toggle_scroll"},
+        {"icon": "target",         "action": "mouse_click",  "button": "left"},
+        {"icon": "menu",           "action": "mouse_click",  "button": "right"},
+        {"icon": "action_undo",    "action": "mouse_click",  "button": "back"},
+        {"icon": "move",           "action": "toggle_drag"},
+        {"icon": "chevron_bottom", "action": "nav_next"},
+        {"icon": "action_redo",    "action": "mouse_click",  "button": "forward"}
+      ]
+    },
+    {
+      "name": "Media",
+      "mouse_enabled": false,
+      "slots": [
+        {"icon": "circle_x",            "action": "key",       "key": "ESC"},
+        {"icon": "chevron_top",         "action": "nav_prev"},
+        {"icon": "fullscreen_enter",    "action": "key",       "key": "F"},
+        {"icon": "media_skip_backward", "action": "key",       "key": "LEFT_ARROW"},
+        {"icon": "media_play",          "action": "media_key", "media": "PLAY_PAUSE"},
+        {"icon": "media_skip_forward",  "action": "key",       "key": "RIGHT_ARROW"},
+        {"icon": "volume_low",          "action": "media_key", "media": "VOLUME_DOWN"},
+        {"icon": "chevron_bottom",      "action": "nav_next"},
+        {"icon": "volume_high",         "action": "media_key", "media": "VOLUME_UP"}
+      ]
+    },
+    {
+      "name": "Remote",
+      "mouse_enabled": false,
+      "slots": [
+        {"icon": "bookmark",       "action": "wifi_request", "url": "A"},
+        {"icon": "chevron_top",    "action": "nav_prev"},
+        {"icon": "badge",          "action": "wifi_request", "url": "B"},
+        {"icon": "arrow_left",     "action": "wifi_request", "url": "left"},
+        {"icon": "circle_check",   "action": "wifi_request", "url": "ok"},
+        {"icon": "arrow_right",    "action": "wifi_request", "url": "right"},
+        {"icon": "flag",           "action": "wifi_request", "url": "C"},
+        {"icon": "chevron_bottom", "action": "nav_next"},
+        {"icon": "tag",            "action": "wifi_request", "url": "D"}
+      ]
+    }
+  ]
 })JSON";
+
+// Default names used when migrating a v1 document (which has no per-page
+// metadata) to the v2 runtime shape. Order matches v1's mouse/media/remote.
+static const char* const V1_DEFAULT_NAMES[3] = {"Mouse", "Media", "Remote"};
 
 // String-to-symbol resolution tables. The editor (Phase 2) will pick from
 // these — extending a table is the only thing needed when a new key,
@@ -262,36 +279,100 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
 }
 
 struct PagesParse {
-  Binding mouse[9];
-  Binding media[9];
-  Binding remote[9];
+  UserPage pages[3];
 };
 
-static bool parsePageArray(JsonArrayConst arr, Binding* out,
-                            const char* name,
-                            String& errMsg, String& errAt) {
+// Parse a 9-element slot array into a Binding[9]. errAt suffix path matches
+// the v2 schema: "user_pages[N].slots[M].<field>".
+static bool parseSlotArray(JsonArrayConst arr, Binding* out,
+                           uint8_t pageIdx,
+                           String& errMsg, String& errAt) {
   if (arr.size() != 9) {
-    errMsg  = "page has wrong size";
-    errAt   = String("pages.") + name;
-    Serial.printf("[PAGECFG] page \"%s\" has %u entries, want 9\n",
-                  name, (unsigned)arr.size());
+    errMsg  = "page has wrong number of slots";
+    char buf[40];
+    snprintf(buf, sizeof(buf), "user_pages[%u].slots", (unsigned)pageIdx);
+    errAt = buf;
+    Serial.printf("[PAGECFG] user_pages[%u].slots has %u entries, want 9\n",
+                  pageIdx, (unsigned)arr.size());
     return false;
   }
   for (uint8_t i = 0; i < 9; ++i) {
     if (!resolveBinding(arr[i].as<JsonObjectConst>(), out[i],
                         errMsg, errAt)) {
-      // resolveBinding sets errMsg; we add the slot to errAt.
-      char buf[40];
-      snprintf(buf, sizeof(buf), "pages.%s[%u].%s",
-               name, (unsigned)i,
+      char buf[64];
+      snprintf(buf, sizeof(buf), "user_pages[%u].slots[%u].%s",
+               (unsigned)pageIdx, (unsigned)i,
                errAt.length() ? errAt.c_str() : "(slot)");
       errAt = buf;
-      Serial.printf("[PAGECFG] page \"%s\" slot %u rejected: %s\n",
-                    name, i, errMsg.c_str());
+      Serial.printf("[PAGECFG] user_pages[%u] slot %u rejected: %s\n",
+                    pageIdx, i, errMsg.c_str());
       return false;
     }
   }
   return true;
+}
+
+// Validate + copy a name string into a UserPage. Returns false on
+// empty/too-long. On success, dst is NUL-terminated.
+static bool resolveName(const char* name, char* dst, size_t cap,
+                        uint8_t pageIdx,
+                        String& errMsg, String& errAt) {
+  if (!name || name[0] == 0) {
+    errMsg = "empty name";
+    char buf[40];
+    snprintf(buf, sizeof(buf), "user_pages[%u].name", (unsigned)pageIdx);
+    errAt = buf;
+    Serial.printf("[PAGECFG] user_pages[%u] empty name\n", pageIdx);
+    return false;
+  }
+  size_t nlen = strlen(name);
+  if (nlen >= cap) {  // cap == 16, so name must be 1..15 chars
+    errMsg = "name too long";
+    char buf[40];
+    snprintf(buf, sizeof(buf), "user_pages[%u].name", (unsigned)pageIdx);
+    errAt = buf;
+    Serial.printf("[PAGECFG] user_pages[%u] name \"%s\" too long\n",
+                  pageIdx, name);
+    return false;
+  }
+  memcpy(dst, name, nlen);
+  dst[nlen] = 0;
+  return true;
+}
+
+// Parse a single user_pages entry (v2 shape).
+static bool parseUserPage(JsonObjectConst obj, UserPage& out,
+                          uint8_t pageIdx,
+                          String& errMsg, String& errAt) {
+  const char* name = obj["name"] | (const char*)nullptr;
+  if (!resolveName(name, out.name, sizeof(out.name), pageIdx, errMsg, errAt)) {
+    return false;
+  }
+  // mouse_enabled must be a real boolean — not missing, not coerced from
+  // an int/string. ArduinoJson exposes the underlying type via .is<T>().
+  JsonVariantConst me = obj["mouse_enabled"];
+  if (me.isNull() || !me.is<bool>()) {
+    errMsg = "mouse_enabled must be boolean";
+    char buf[48];
+    snprintf(buf, sizeof(buf), "user_pages[%u].mouse_enabled",
+             (unsigned)pageIdx);
+    errAt = buf;
+    Serial.printf("[PAGECFG] user_pages[%u].mouse_enabled missing or wrong type\n",
+                  pageIdx);
+    return false;
+  }
+  out.mouseEnabled = me.as<bool>();
+
+  JsonArrayConst slots = obj["slots"];
+  if (slots.isNull()) {
+    errMsg = "missing slots array";
+    char buf[48];
+    snprintf(buf, sizeof(buf), "user_pages[%u].slots", (unsigned)pageIdx);
+    errAt = buf;
+    Serial.printf("[PAGECFG] user_pages[%u] missing slots\n", pageIdx);
+    return false;
+  }
+  return parseSlotArray(slots, out.slots, pageIdx, errMsg, errAt);
 }
 
 static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
@@ -304,31 +385,70 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
     Serial.printf("[PAGECFG] parse error: %s\n", err.c_str());
     return false;
   }
-  // Soft version check — accepts missing version (legacy on-device files
-  // wrote it but old test fixtures may not have). Rejects v != 1 so a
-  // future schema bump can detect old documents.
+  // Default to v1 if absent (older test fixtures). v1 and v2 are the only
+  // accepted versions.
   int ver = doc["version"] | 1;
-  if (ver != 1) {
-    errMsg = String("unsupported version ") + ver;
-    Serial.printf("[PAGECFG] unsupported version %d\n", ver);
-    return false;
+  if (ver == 2) {
+    JsonArrayConst pages = doc["user_pages"];
+    if (pages.isNull()) {
+      errMsg = "missing 'user_pages' array";
+      Serial.println("[PAGECFG] v2 missing 'user_pages'");
+      return false;
+    }
+    if (pages.size() != 3) {
+      errMsg = "user_pages must have 3 entries";
+      Serial.printf("[PAGECFG] user_pages has %u entries, want 3\n",
+                    (unsigned)pages.size());
+      return false;
+    }
+    for (uint8_t i = 0; i < 3; ++i) {
+      if (!parseUserPage(pages[i].as<JsonObjectConst>(), out.pages[i],
+                         i, errMsg, errAt)) {
+        return false;
+      }
+    }
+    return true;
   }
-  JsonObjectConst pages = doc["pages"];
-  if (!pages) {
-    errMsg = "missing 'pages' object";
-    Serial.println("[PAGECFG] missing 'pages' object");
-    return false;
+  if (ver == 1) {
+    JsonObjectConst pages = doc["pages"];
+    if (pages.isNull()) {
+      errMsg = "missing 'pages' object";
+      Serial.println("[PAGECFG] v1 missing 'pages' object");
+      return false;
+    }
+    static const char* const V1_KEYS[3] = {"mouse", "media", "remote"};
+    for (uint8_t i = 0; i < 3; ++i) {
+      JsonArrayConst slots = pages[V1_KEYS[i]];
+      if (slots.isNull()) {
+        errMsg = String("missing pages.") + V1_KEYS[i];
+        errAt  = String("pages.") + V1_KEYS[i];
+        Serial.printf("[PAGECFG] v1 missing pages.%s\n", V1_KEYS[i]);
+        return false;
+      }
+      // Synthesise v2 shape: default name + mouse_enabled = (idx == 0).
+      strncpy(out.pages[i].name, V1_DEFAULT_NAMES[i],
+              sizeof(out.pages[i].name) - 1);
+      out.pages[i].name[sizeof(out.pages[i].name) - 1] = 0;
+      out.pages[i].mouseEnabled = (i == 0);
+      // Reuse v2 slot validator. It tags errors as user_pages[N].slots[M],
+      // which is fine — v1 documents only ever appear during migration and
+      // any error here means the document is being rejected anyway.
+      if (!parseSlotArray(slots, out.pages[i].slots, i, errMsg, errAt)) {
+        return false;
+      }
+    }
+    Serial.println("[PAGECFG] migrated v1 document to v2 runtime shape");
+    return true;
   }
-  if (!parsePageArray(pages["mouse"],  out.mouse,  "mouse",  errMsg, errAt)) return false;
-  if (!parsePageArray(pages["media"],  out.media,  "media",  errMsg, errAt)) return false;
-  if (!parsePageArray(pages["remote"], out.remote, "remote", errMsg, errAt)) return false;
-  return true;
+  errMsg = String("unsupported version ") + ver;
+  Serial.printf("[PAGECFG] unsupported version %d\n", ver);
+  return false;
 }
 
 static void commit(const PagesParse& p) {
-  memcpy(mouseBindingsRt,  p.mouse,  sizeof(p.mouse));
-  memcpy(mediaBindingsRt,  p.media,  sizeof(p.media));
-  memcpy(remoteBindingsRt, p.remote, sizeof(p.remote));
+  for (uint8_t i = 0; i < 3; ++i) {
+    userPages[i] = p.pages[i];
+  }
 }
 
 static bool writeDefaultsToFs() {
@@ -352,7 +472,7 @@ static bool loadFromFs() {
     return false;
   }
   size_t sz = f.size();
-  // Cap; current default is ~1.4 KB. 8 KB allows reasonable expansion.
+  // Cap; current default is ~1.7 KB. 8 KB allows reasonable expansion.
   if (sz == 0 || sz > 8192) {
     Serial.printf("[PAGECFG] /pages.json size %u rejected\n", (unsigned)sz);
     f.close();
@@ -436,23 +556,23 @@ bool pagesConfigApply(const char* json, size_t len,
   return true;
 }
 
-static void serializePage(JsonArray arr, const Binding* page) {
+static void serializeSlots(JsonArray arr, const Binding* slots) {
   for (uint8_t i = 0; i < 9; ++i) {
     JsonObject o = arr.add<JsonObject>();
-    const char* iconName = iconNameFor(page[i].icon);
+    const char* iconName = iconNameFor(slots[i].icon);
     o["icon"] = iconName ? iconName : "circle_x";  // shouldn't happen
-    const char* actionName = actionNameFor(page[i].action.kind);
+    const char* actionName = actionNameFor(slots[i].action.kind);
     o["action"] = actionName ? actionName : "key";
 
-    switch (page[i].action.kind) {
+    switch (slots[i].action.kind) {
       case ActionKind::Key:
-        o["key"] = keyNameFor(page[i].action.p.keyPtr); break;
+        o["key"] = keyNameFor(slots[i].action.p.keyPtr); break;
       case ActionKind::MediaKey:
-        o["media"] = mediaNameFor(page[i].action.p.mediaPtr); break;
+        o["media"] = mediaNameFor(slots[i].action.p.mediaPtr); break;
       case ActionKind::MouseClick:
-        o["button"] = mouseBtnNameFor(page[i].action.p.mouseBtn); break;
+        o["button"] = mouseBtnNameFor(slots[i].action.p.mouseBtn); break;
       case ActionKind::WifiRequest:
-        o["url"] = (const char*)page[i].action.p.urlPart; break;
+        o["url"] = (const char*)slots[i].action.p.urlPart; break;
       default: break;  // toggle_*/nav_* take no params
     }
   }
@@ -460,11 +580,14 @@ static void serializePage(JsonArray arr, const Binding* page) {
 
 void pagesConfigSerialize(String& out) {
   JsonDocument doc;
-  doc["version"] = 1;
-  JsonObject pages = doc["pages"].to<JsonObject>();
-  serializePage(pages["mouse" ].to<JsonArray>(), mouseBindingsRt);
-  serializePage(pages["media" ].to<JsonArray>(), mediaBindingsRt);
-  serializePage(pages["remote"].to<JsonArray>(), remoteBindingsRt);
+  doc["version"] = 2;
+  JsonArray pages = doc["user_pages"].to<JsonArray>();
+  for (uint8_t i = 0; i < 3; ++i) {
+    JsonObject p = pages.add<JsonObject>();
+    p["name"]          = (const char*)userPages[i].name;
+    p["mouse_enabled"] = userPages[i].mouseEnabled;
+    serializeSlots(p["slots"].to<JsonArray>(), userPages[i].slots);
+  }
   out = "";
   serializeJson(doc, out);
 }

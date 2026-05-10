@@ -31,11 +31,11 @@ bool pagesConfigApply(const char* json, size_t len,
 // the OLED repaints after a save.
 uint16_t pagesConfigBindingsRevision();
 
-// Runtime binding arrays for the JSON-driven pages. Populated by
-// pagesConfigBegin(); contents are stable for the rest of the boot.
-extern Binding mouseBindingsRt[9];
-extern Binding mediaBindingsRt[9];
-extern Binding remoteBindingsRt[9];
+// Runtime user-page array for the JSON-driven pages. Populated by
+// pagesConfigBegin(); contents are stable until the next successful
+// pagesConfigApply / pagesConfigResetToDefaults. Exactly 3 entries —
+// see schema v2 in docs/superpowers/specs/2026-05-10-dynamic-pages-design.md.
+extern UserPage userPages[3];
 
 // Render the current runtime binding arrays to a canonical pages.json
 // string (round-trips through pagesConfigApply).

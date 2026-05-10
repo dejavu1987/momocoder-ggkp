@@ -47,6 +47,16 @@ struct Binding {
   Action   action;
 };
 
+// One user-editable page. Three of these are persisted in /pages.json
+// (v2 schema). Order in the userPages[] array == rotation order on the
+// device. `name` is editor-side metadata only (display label in the
+// editor tab strip; OLED still keys off Page enum for now).
+struct UserPage {
+  char    name[16];     // 1..15 chars + NUL
+  bool    mouseEnabled; // true => air mouse runs while this page is active
+  Binding slots[9];
+};
+
 struct PageDef {
   Page             id;
   const Binding*   bindings;
