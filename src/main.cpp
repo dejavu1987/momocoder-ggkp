@@ -472,6 +472,32 @@ void loop(void) {
   wifiSetupTick();
   editorPageTick();
 
+  // Picker long-press-A cancel. Mirrors the per-mode tick patterns used
+  // by EditorPage and WifiSetup, but lives here because the picker is
+  // an overlay not owned by any one Page. Timer starts the first time A
+  // goes low *after* the picker opened — opening the picker is itself an
+  // OK press, not an A press, so a stale press-start is impossible.
+  {
+    static unsigned long pickerBtnAPressStartMs = 0;
+    static bool          pickerBtnAWasDown = false;
+    if (typeStringPickerActive()) {
+      bool down = (digitalRead(BTN_A) == LOW);
+      if (down && !pickerBtnAWasDown) {
+        pickerBtnAWasDown = true;
+        pickerBtnAPressStartMs = millis();
+      } else if (!down && pickerBtnAWasDown) {
+        pickerBtnAWasDown = false;
+      } else if (down && pickerBtnAWasDown &&
+                 (millis() - pickerBtnAPressStartMs) >= 1000) {
+        Serial.println("[PICKER] long-press A: cancel");
+        pickerBtnAWasDown = false;
+        typeStringPickerClose();
+      }
+    } else {
+      pickerBtnAWasDown = false;
+    }
+  }
+
   // Defensive clamp: if a /pages.json apply just shrunk numUserPages and
   // currentPage now sits in the inactive user-page tail (User<n..MAX-1>),
   // hop to the last valid user page. In normal flow the user is always on
