@@ -1,4 +1,5 @@
 #include "TypeStringPicker.h"
+#include "Keypad.h"
 #include <Arduino.h>
 #include <BLECombo.h>
 #include <string.h>
@@ -66,4 +67,31 @@ TypeStringPickerDigest typeStringPickerGetDigest() {
 
 void typeStringPickerRender() {
   if (active) listPickerRender(view);
+}
+
+// Long-press-A cancel. Mirrors EditorPage.cpp / WifiSetup.cpp's
+// edge-detected polling. Threshold matches their inline 1000 ms.
+// Statics are file-scope alongside `active` so the cancel state
+// resets implicitly when the picker is closed externally (OK confirm
+// or NavPrev/NavNext): the next open starts with btnAWasDown=false
+// because the `else` branch fires while !active.
+void typeStringPickerTick() {
+  static unsigned long btnAPressStartMs = 0;
+  static bool          btnAWasDown      = false;
+  if (active) {
+    bool down = (digitalRead(BTN_A) == LOW);
+    if (down && !btnAWasDown) {
+      btnAWasDown      = true;
+      btnAPressStartMs = millis();
+    } else if (down && btnAWasDown &&
+               (millis() - btnAPressStartMs) >= 1000) {
+      Serial.println("[PICKER] long-press A: cancel");
+      typeStringPickerClose();
+      btnAWasDown      = false;
+    } else if (!down && btnAWasDown) {
+      btnAWasDown      = false;
+    }
+  } else {
+    btnAWasDown = false;
+  }
 }

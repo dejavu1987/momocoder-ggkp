@@ -36,4 +36,8 @@ TypeStringPickerDigest typeStringPickerGetDigest();
 // Render the picker into the U8g2 buffer (delegates to listPickerRender).
 void typeStringPickerRender();
 
+// Per-loop tick — polls BTN_A for long-press cancel while the picker
+// is open. Mirrors editorPageTick / wifiSetupTick.
+void typeStringPickerTick();
+
 #endif
