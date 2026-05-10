@@ -32,7 +32,7 @@ struct Action {
     const MediaKeyReport* mediaPtr;
     uint8_t               mouseBtn;
     int8_t                delta;
-    const char*           urlPart;
+    char                  urlPart[16];   // inline storage; max 15 chars + NUL
     uint8_t               slot;     // ListPickerSlot row 0..3
   } p;
 };

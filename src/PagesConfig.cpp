@@ -194,9 +194,15 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
         Serial.println("[PAGECFG] wifi_request missing url");
         return false;
       }
-      // strdup-and-leak: only freed by reboot. Acceptable on a one-shot
-      // load — config doesn't reload at runtime today.
-      out.action.p.urlPart = strdup(u);
+      size_t ulen = strlen(u);
+      if (ulen >= sizeof(out.action.p.urlPart)) {
+        Serial.printf("[PAGECFG] wifi_request url \"%s\" too long (%u, max %u)\n",
+                      u, (unsigned)ulen,
+                      (unsigned)(sizeof(out.action.p.urlPart) - 1));
+        return false;
+      }
+      memcpy(out.action.p.urlPart, u, ulen);
+      out.action.p.urlPart[ulen] = 0;
       break;
     }
     case ActionKind::ToggleScroll:
