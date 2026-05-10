@@ -24,7 +24,15 @@ enum class ActionKind : uint8_t {
   ListPickerLeft,    // LT — page back in current page's list-picker
   ListPickerRight,   // RT — page forward
   ListPickerConfirm, // OK — commit highlighted row to current page's onConfirm
+  TypeString,        // opens TypeStringPicker with p.typeString.entries
 };
+
+struct TypeStringEntry {
+  char label[16];  // 1..15 chars + NUL
+  char text[64];   // 1..63 chars + NUL ('\n' literal => HID Return)
+};
+
+constexpr int TYPE_STRING_MAX_ENTRIES = 8;
 
 struct Action {
   ActionKind kind;
@@ -38,6 +46,10 @@ struct Action {
     int8_t                delta;
     char                  urlPart[16];   // inline storage; max 15 chars + NUL
     uint8_t               slot;     // ListPickerSlot row 0..3
+    struct {
+      uint8_t           count;
+      TypeStringEntry   entries[TYPE_STRING_MAX_ENTRIES];
+    } typeString;
   } p;
 };
 

@@ -106,6 +106,7 @@ static const ActionEntry actionTable[] = {
   {"nav_prev",      ActionKind::NavPrev},
   {"nav_next",      ActionKind::NavNext},
   {"wifi_request",  ActionKind::WifiRequest},
+  {"type_string",   ActionKind::TypeString},
 };
 
 struct KeyEntry { const char* name; const uint8_t* ptr; };
@@ -339,6 +340,65 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
       }
       memcpy(out.action.p.urlPart, u, ulen);
       out.action.p.urlPart[ulen] = 0;
+      break;
+    }
+    case ActionKind::TypeString: {
+      JsonArrayConst entries = obj["entries"];
+      if (entries.isNull()) {
+        Serial.println("[PAGECFG] type_string missing entries");
+        errMsg = "missing entries";
+        errAt  = "entries";
+        return false;
+      }
+      size_t n = entries.size();
+      if (n == 0 || n > TYPE_STRING_MAX_ENTRIES) {
+        Serial.printf("[PAGECFG] type_string entries count %u out of range\n",
+                      (unsigned)n);
+        errMsg = String("entries count must be 1..") + TYPE_STRING_MAX_ENTRIES;
+        errAt  = "entries";
+        return false;
+      }
+      out.action.p.typeString.count = (uint8_t)n;
+      for (uint8_t i = 0; i < (uint8_t)n; ++i) {
+        JsonObjectConst e = entries[i].as<JsonObjectConst>();
+        const char* lbl = e["label"] | (const char*)nullptr;
+        const char* txt = e["text"]  | (const char*)nullptr;
+        if (!lbl || lbl[0] == 0) {
+          Serial.printf("[PAGECFG] type_string entry %u missing label\n", i);
+          errMsg = "entry missing label";
+          char buf[40];
+          snprintf(buf, sizeof(buf), "entries[%u].label", (unsigned)i);
+          errAt = buf;
+          return false;
+        }
+        size_t llen = strlen(lbl);
+        if (llen >= sizeof(out.action.p.typeString.entries[i].label)) {
+          errMsg = "label too long (max 15 chars)";
+          char buf[40];
+          snprintf(buf, sizeof(buf), "entries[%u].label", (unsigned)i);
+          errAt = buf;
+          return false;
+        }
+        if (!txt || txt[0] == 0) {
+          errMsg = "entry missing text";
+          char buf[40];
+          snprintf(buf, sizeof(buf), "entries[%u].text", (unsigned)i);
+          errAt = buf;
+          return false;
+        }
+        size_t tlen = strlen(txt);
+        if (tlen >= sizeof(out.action.p.typeString.entries[i].text)) {
+          errMsg = "text too long (max 63 chars)";
+          char buf[40];
+          snprintf(buf, sizeof(buf), "entries[%u].text", (unsigned)i);
+          errAt = buf;
+          return false;
+        }
+        memcpy(out.action.p.typeString.entries[i].label, lbl, llen);
+        out.action.p.typeString.entries[i].label[llen] = 0;
+        memcpy(out.action.p.typeString.entries[i].text, txt, tlen);
+        out.action.p.typeString.entries[i].text[tlen] = 0;
+      }
       break;
     }
     case ActionKind::ToggleScroll:
@@ -690,6 +750,15 @@ static void serializeSlots(JsonArray arr, const Binding* slots) {
         o["button"] = mouseBtnNameFor(slots[i].action.p.mouseBtn); break;
       case ActionKind::WifiRequest:
         o["url"] = (const char*)slots[i].action.p.urlPart; break;
+      case ActionKind::TypeString: {
+        JsonArray entries = o["entries"].to<JsonArray>();
+        for (uint8_t k = 0; k < slots[i].action.p.typeString.count; ++k) {
+          JsonObject eo = entries.add<JsonObject>();
+          eo["label"] = (const char*)slots[i].action.p.typeString.entries[k].label;
+          eo["text"]  = (const char*)slots[i].action.p.typeString.entries[k].text;
+        }
+        break;
+      }
       default: break;  // toggle_*/nav_* take no params
     }
   }
