@@ -1,4 +1,5 @@
 #include "EditorServer.h"
+#include "CloudSync.h"
 #include "PagesConfig.h"
 #include <Arduino.h>
 #include <WiFi.h>
@@ -178,6 +179,54 @@ static void dispatch(WiFiClient& cli, const Req& r) {
       doc["error"] = em;
       serializeJson(doc, body);
       sendJson(cli, 500, "Internal Server Error", body);
+    }
+    return;
+  }
+  if (r.method == "POST" && r.path == "/api/cloud/push") {
+    String pages;
+    pagesConfigSerialize(pages);
+    CloudResult cr = cloudPush(pages);
+    if (cr.ok) {
+      sendJson(cli, 200, "OK", String("{\"ok\":true}"));
+    } else {
+      String body;
+      JsonDocument doc;
+      doc["ok"]     = false;
+      doc["error"]  = cr.body.length() ? cr.body : String("transport error");
+      doc["status"] = cr.httpStatus;
+      serializeJson(doc, body);
+      sendJson(cli, 502, "Bad Gateway", body);
+    }
+    return;
+  }
+  if (r.method == "POST" && r.path == "/api/cloud/restore") {
+    CloudResult cr = cloudRestore();
+    if (cr.httpStatus == 404) {
+      sendJson(cli, 404, "Not Found",
+               String("{\"ok\":false,\"error\":\"no cloud backup yet\"}"));
+      return;
+    }
+    if (!cr.ok) {
+      String body;
+      JsonDocument doc;
+      doc["ok"]     = false;
+      doc["error"]  = cr.body.length() ? cr.body : String("transport error");
+      doc["status"] = cr.httpStatus;
+      serializeJson(doc, body);
+      sendJson(cli, 502, "Bad Gateway", body);
+      return;
+    }
+    String em, ea;
+    if (pagesConfigApply(cr.body.c_str(), cr.body.length(), em, ea)) {
+      sendJson(cli, 200, "OK", String("{\"ok\":true}"));
+    } else {
+      String body;
+      JsonDocument doc;
+      doc["ok"]    = false;
+      doc["error"] = em;
+      doc["at"]    = ea;
+      serializeJson(doc, body);
+      sendJson(cli, 400, "Bad Request", body);
     }
     return;
   }

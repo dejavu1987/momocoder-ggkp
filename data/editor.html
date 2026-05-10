@@ -85,6 +85,8 @@ input[type=file]{display:none}
   <button id="export">Export</button>
   <button id="import-btn">Import…</button>
   <input type="file" id="import" accept="application/json">
+  <button id="cloud-push">Push to cloud</button>
+  <button id="cloud-restore">Restore cloud…</button>
 </div>
 
 <div class="dlg" id="confirm">
@@ -94,6 +96,17 @@ input[type=file]{display:none}
     <div class="actions">
       <button id="confirm-no">Cancel</button>
       <button id="confirm-yes" class="danger">Reset</button>
+    </div>
+  </div>
+</div>
+
+<div class="dlg" id="cloud-confirm">
+  <div class="dlg-inner">
+    <p><strong>Replace current bindings with cloud backup?</strong></p>
+    <p>Any unsaved or un-pushed local edits will be overwritten.</p>
+    <div class="actions">
+      <button id="cloud-confirm-no">Cancel</button>
+      <button id="cloud-confirm-yes" class="danger">Restore</button>
     </div>
   </div>
 </div>
@@ -347,6 +360,42 @@ el('confirm-yes').onclick = async () => {
     else showBanner('error', j.error || 'reset failed');
   } catch (e) {
     showBanner('error', 'Reset failed: ' + e);
+  }
+};
+
+el('cloud-push').onclick = async () => {
+  showBanner('toast', 'Pushing…');
+  try {
+    const r = await fetch('/api/cloud/push', {method:'POST'});
+    const j = await r.json();
+    if (j.ok) showBanner('toast', 'Pushed to cloud');
+    else showBanner('error',
+      `Push failed (${j.status ?? '?'}): ${j.error || 'unknown'}`);
+  } catch (e) {
+    showBanner('error', 'Push failed: ' + e);
+  }
+};
+
+el('cloud-restore').onclick = () => el('cloud-confirm').classList.add('open');
+el('cloud-confirm-no').onclick = () =>
+  el('cloud-confirm').classList.remove('open');
+el('cloud-confirm-yes').onclick = async () => {
+  el('cloud-confirm').classList.remove('open');
+  showBanner('toast', 'Restoring…');
+  try {
+    const r = await fetch('/api/cloud/restore', {method:'POST'});
+    const j = await r.json();
+    if (j.ok) {
+      await load();
+      showBanner('toast', 'Restored from cloud');
+    } else if (r.status === 404) {
+      showBanner('error', 'No cloud backup yet — Push first');
+    } else {
+      const where = j.at ? ` at ${j.at}` : '';
+      showBanner('error', `Restore failed${where}: ${j.error || 'unknown'}`);
+    }
+  } catch (e) {
+    showBanner('error', 'Restore failed: ' + e);
   }
 };
 
