@@ -367,10 +367,26 @@ void renderPage(const DisplayState &s) {
 
   for (uint8_t slot = 0; slot < def.count && slot <= maxSlot; ++slot) {
     const Binding &b = def.bindings[slot];
-    if (b.icon == 0) continue;
+    if (b.label[0] == 0 && b.icon == 0) continue;
     int col = slot % 3;
     int row = slot / 3;
-    u8g2.drawGlyph(col * 21, row * 16 + 16, b.icon);
+    int cellX = col * 21;
+    int cellY = row * 16 + 16;
+    if (b.label[0] != 0) {
+      // Text label takes precedence over icon. Use a bold proportional font
+      // sized to fit the ~18x16 cell with up to 3 chars centered.
+      u8g2.setFont(u8g2_font_helvB12_tr);
+      uint8_t tw = u8g2.getStrWidth(b.label);
+      // cellX/cellY are the icon-origin coords (top-left of the 16x16 box in
+      // U8g2's icon-glyph convention). Convert to text baseline for drawStr.
+      int textX = cellX + (16 - (int)tw) / 2;
+      int textY = cellY + 14;  // baseline within the 16-px-tall cell
+      u8g2.drawStr(textX, textY, b.label);
+      // Restore the icon font so the next iteration's drawGlyph behaves.
+      u8g2.setFont(u8g2_font_open_iconic_all_2x_t);
+    } else {
+      u8g2.drawGlyph(cellX, cellY, b.icon);
+    }
   }
 
   if (s.page == Page::Settings) {
