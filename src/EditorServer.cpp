@@ -5,6 +5,7 @@
 #include <WiFiServer.h>
 #include <WiFiClient.h>
 #include <ArduinoJson.h>
+#include <LittleFS.h>
 
 static WiFiServer server(80);
 static bool       running = false;
@@ -111,11 +112,24 @@ static void send413(WiFiClient& cli) {
 }
 
 static void serveRoot(WiFiClient& cli) {
-  // Replaced in Task 11 to serve data/editor.html. Placeholder for now.
-  String body = F("<!DOCTYPE html><html><body>"
-                  "<h1>GGKP editor (placeholder)</h1>"
-                  "<p>Server is up.</p></body></html>");
-  sendStatus(cli, 200, "OK", "text/html", body);
+  File f = LittleFS.open("/editor.html", "r");
+  if (!f) {
+    sendStatus(cli, 500, "Internal Server Error", "text/plain",
+               String("/editor.html missing — run 'pio run -t uploadfs'\n"));
+    return;
+  }
+  size_t sz = f.size();
+  cli.printf("HTTP/1.1 200 OK\r\n"
+             "Content-Type: text/html; charset=utf-8\r\n"
+             "Content-Length: %u\r\n"
+             "Connection: close\r\n\r\n",
+             (unsigned)sz);
+  uint8_t buf[512];
+  while (f.available()) {
+    size_t n = f.read(buf, sizeof(buf));
+    cli.write(buf, n);
+  }
+  f.close();
 }
 
 static void dispatch(WiFiClient& cli, const Req& r) {

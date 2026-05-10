@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GGKP Pages Editor</title>
+<style>
+:root { --bg:#fafafa; --fg:#222; --muted:#666; --accent:#007aff;
+        --border:#d0d0d0; --bad:#c0392b; --good:#27ae60; }
+*{box-sizing:border-box}
+body{font-family:-apple-system,system-ui,sans-serif;margin:0;
+     background:var(--bg);color:var(--fg);padding:1em;max-width:540px;
+     margin:0 auto}
+h1{font-size:1.1em;margin:.2em 0 .8em;display:flex;
+   justify-content:space-between;align-items:center}
+button{padding:.5em 1em;font-size:1em;border:1px solid var(--border);
+       background:#fff;border-radius:.4em;cursor:pointer}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
+.tabs{display:flex;gap:.4em;margin-bottom:.6em}
+.tabs button{flex:1}
+.tabs button.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;
+      margin:.6em 0}
+.cell{aspect-ratio:1/1;border:1px solid var(--border);border-radius:.4em;
+      background:#fff;display:flex;flex-direction:column;align-items:center;
+      justify-content:center;cursor:pointer;position:relative;font-size:.7em;
+      color:var(--muted);padding:.2em}
+.cell.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.cell svg{width:60%;height:60%}
+.cell .label{position:absolute;top:.2em;left:.3em;font-weight:bold;
+             color:var(--fg)}
+.form{padding:.8em;border:1px solid var(--border);border-radius:.4em;
+      background:#fff}
+.form label{display:block;margin:.5em 0;font-size:.9em}
+.form select,.form input[type=text]{width:100%;padding:.5em;font-size:1em;
+                                     border:1px solid var(--border);
+                                     border-radius:.3em}
+.actions{display:flex;gap:.5em;margin-top:.8em;flex-wrap:wrap}
+.actions button{flex:1;min-width:6em}
+.banner{padding:.6em;border-radius:.4em;margin:.6em 0;display:none}
+.banner.error{background:#fee;color:var(--bad);border:1px solid var(--bad);
+              display:block}
+.banner.toast{background:#e8f7ee;color:var(--good);border:1px solid var(--good);
+              display:block}
+input[type=file]{display:none}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;
+     align-items:center;justify-content:center}
+.dlg.open{display:flex}
+.dlg-inner{background:#fff;padding:1em;border-radius:.6em;max-width:90%}
+</style>
+</head>
+<body>
+<h1>GGKP Editor <button id="reset" class="danger">Reset…</button></h1>
+
+<div id="banner" class="banner"></div>
+
+<div class="tabs" id="tabs"></div>
+<div class="grid" id="grid"></div>
+
+<div class="form" id="form" style="display:none">
+  <div><strong>Selected: <span id="sel-label">—</span></strong></div>
+  <label>Icon
+    <select id="f-icon"></select>
+  </label>
+  <label>Action
+    <select id="f-action"></select>
+  </label>
+  <label id="f-key-row" style="display:none">Key
+    <select id="f-key"></select>
+  </label>
+  <label id="f-media-row" style="display:none">Media
+    <select id="f-media"></select>
+  </label>
+  <label id="f-button-row" style="display:none">Button
+    <select id="f-button"></select>
+  </label>
+  <label id="f-url-row" style="display:none">URL part (max 15 chars)
+    <input type="text" id="f-url" maxlength="15">
+  </label>
+</div>
+
+<div class="actions">
+  <button id="save" class="primary">Save</button>
+  <button id="export">Export</button>
+  <button id="import-btn">Import…</button>
+  <input type="file" id="import" accept="application/json">
+</div>
+
+<div class="dlg" id="confirm">
+  <div class="dlg-inner">
+    <p><strong>Reset all bindings to defaults?</strong></p>
+    <p>This wipes any edits.</p>
+    <div class="actions">
+      <button id="confirm-no">Cancel</button>
+      <button id="confirm-yes" class="danger">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Inline SVGs for the 22 icons in iconTable (PagesConfig.cpp). Tiny stylised
+// monochrome glyphs — they approximate the U8g2 open_iconic shapes.
+const ICONS = {
+  action_redo:  '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 3v2c-2.8 0-5 2.2-5 5h2a3 3 0 0 1 3-3v2l4-3-4-3z"/></svg>',
+  action_undo:  '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 3v2c2.8 0 5 2.2 5 5h-2a3 3 0 0 0-3-3v2L4 6l4-3z"/></svg>',
+  arrow_left:   '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M7 2l-5 6 5 6V10h7V6H7z"/></svg>',
+  arrow_right:  '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M9 2l5 6-5 6v-4H2V6h7z"/></svg>',
+  badge:        '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l2 4 4 .5-3 3 .8 4-3.8-2-3.8 2 .8-4-3-3 4-.5z"/></svg>',
+  bookmark:     '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 1v14l4-3 4 3V1z"/></svg>',
+  chevron_top:    '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 11l6-6 6 6-2 2-4-4-4 4z"/></svg>',
+  chevron_bottom: '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 5l6 6 6-6-2-2-4 4-4-4z"/></svg>',
+  circle_check: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M4 8l3 3 5-5"/></svg>',
+  circle_x:     '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M5 5l6 6M11 5l-6 6"/></svg>',
+  flag:         '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 1v14h2V9h7l-2-3 2-3H5V1z"/></svg>',
+  fullscreen_enter:'<svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="2" d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/></svg>',
+  loop:         '<svg viewBox="0 0 16 16"><path fill="none" stroke="currentColor" stroke-width="2" d="M4 6a4 4 0 0 1 8 0v4a4 4 0 0 1-8 0M3 5l1 1 1-1M13 11l-1-1-1 1"/></svg>',
+  media_play:   '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M3 2v12l11-6z"/></svg>',
+  media_skip_backward:'<svg viewBox="0 0 16 16"><path fill="currentColor" d="M4 2v12l8-6zM3 2v12h-1V2z"/></svg>',
+  media_skip_forward: '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 2l8 6-8 6zM13 2v12h1V2z"/></svg>',
+  menu:         '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 4h12v2H2zM2 7h12v2H2zM2 10h12v2H2z"/></svg>',
+  move:         '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1l3 3H9v3h3V5l3 3-3 3V9H9v3h2l-3 3-3-3h2V9H4v2L1 8l3-3v2h3V4H5z"/></svg>',
+  tag:          '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 2v6l8 8 6-6-8-8zm2 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>',
+  target:       '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2" fill="currentColor"/></svg>',
+  volume_high:  '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 6v4h2l3 3V3L4 6zm9 2a4 4 0 0 0-2-3.5v7A4 4 0 0 0 11 8zm1-6v1.5a6.5 6.5 0 0 1 0 13V16a8 8 0 0 0 0-14z"/></svg>',
+  volume_low:   '<svg viewBox="0 0 16 16"><path fill="currentColor" d="M2 6v4h2l3 3V3L4 6zm9 2a4 4 0 0 0-2-3.5v7A4 4 0 0 0 11 8z"/></svg>',
+};
+
+const SLOT_LABELS = ['A','UP','B','LT','OK','RT','C','DN','D'];
+const PAGE_NAMES = ['mouse','media','remote'];
+const PARAM_FIELD = {
+  key:           'key',
+  media_key:     'media',
+  mouse_click:   'button',
+  wifi_request:  'url',
+};
+
+let symbols = null;
+let model = null;
+let currentPage = 'mouse';
+let currentSlot = 0;
+
+function el(id){ return document.getElementById(id); }
+
+function showBanner(kind, text) {
+  const b = el('banner');
+  b.className = 'banner ' + kind;
+  b.textContent = text;
+  if (kind === 'toast') setTimeout(() => b.className = 'banner', 2000);
+}
+
+function buildTabs() {
+  const t = el('tabs');
+  t.innerHTML = '';
+  PAGE_NAMES.forEach(name => {
+    const b = document.createElement('button');
+    b.textContent = name[0].toUpperCase() + name.slice(1);
+    b.onclick = () => { currentPage = name; currentSlot = 0; render(); };
+    if (name === currentPage) b.classList.add('active');
+    t.appendChild(b);
+  });
+}
+
+function renderGrid() {
+  const g = el('grid');
+  g.innerHTML = '';
+  const page = model.pages[currentPage] || [];
+  for (let i = 0; i < 9; i++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (i === currentSlot ? ' active' : '');
+    cell.onclick = () => { currentSlot = i; render(); };
+    const lbl = document.createElement('span');
+    lbl.className = 'label';
+    lbl.textContent = SLOT_LABELS[i];
+    cell.appendChild(lbl);
+    const b = page[i];
+    if (b && ICONS[b.icon]) {
+      const wrap = document.createElement('div');
+      wrap.style.width = '100%';
+      wrap.style.height = '70%';
+      wrap.style.display = 'flex';
+      wrap.style.alignItems = 'center';
+      wrap.style.justifyContent = 'center';
+      wrap.innerHTML = ICONS[b.icon];
+      cell.appendChild(wrap);
+    }
+    if (b) {
+      const sub = document.createElement('div');
+      sub.style.fontSize = '.65em';
+      sub.textContent = b.action;
+      cell.appendChild(sub);
+    }
+    g.appendChild(cell);
+  }
+}
+
+function renderForm() {
+  const f = el('form');
+  f.style.display = 'block';
+  el('sel-label').textContent =
+    `${currentPage} / ${SLOT_LABELS[currentSlot]} (slot ${currentSlot})`;
+  const b = model.pages[currentPage][currentSlot];
+
+  const iconSel = el('f-icon');
+  iconSel.innerHTML = '';
+  symbols.icons.forEach(ic => {
+    const o = document.createElement('option');
+    o.value = ic.name; o.textContent = ic.name;
+    if (ic.name === b.icon) o.selected = true;
+    iconSel.appendChild(o);
+  });
+  iconSel.onchange = () => { b.icon = iconSel.value; renderGrid(); };
+
+  const actSel = el('f-action');
+  actSel.innerHTML = '';
+  symbols.actions.forEach(a => {
+    const o = document.createElement('option');
+    o.value = a; o.textContent = a;
+    if (a === b.action) o.selected = true;
+    actSel.appendChild(o);
+  });
+  actSel.onchange = () => {
+    b.action = actSel.value;
+    delete b.key; delete b.media; delete b.button; delete b.url;
+    renderForm();
+    renderGrid();
+  };
+
+  const param = PARAM_FIELD[b.action];
+  ['f-key-row','f-media-row','f-button-row','f-url-row'].forEach(id =>
+    el(id).style.display = 'none'
+  );
+  if (param === 'key') {
+    el('f-key-row').style.display = 'block';
+    const sel = el('f-key'); sel.innerHTML = '';
+    symbols.keys.forEach(k => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = k;
+      if (k === b.key) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (!b.key) b.key = symbols.keys[0];
+    sel.onchange = () => { b.key = sel.value; };
+  } else if (param === 'media') {
+    el('f-media-row').style.display = 'block';
+    const sel = el('f-media'); sel.innerHTML = '';
+    symbols.media.forEach(k => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = k;
+      if (k === b.media) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (!b.media) b.media = symbols.media[0];
+    sel.onchange = () => { b.media = sel.value; };
+  } else if (param === 'button') {
+    el('f-button-row').style.display = 'block';
+    const sel = el('f-button'); sel.innerHTML = '';
+    symbols.mouse_buttons.forEach(k => {
+      const o = document.createElement('option');
+      o.value = k; o.textContent = k;
+      if (k === b.button) o.selected = true;
+      sel.appendChild(o);
+    });
+    if (!b.button) b.button = symbols.mouse_buttons[0];
+    sel.onchange = () => { b.button = sel.value; };
+  } else if (param === 'url') {
+    el('f-url-row').style.display = 'block';
+    const inp = el('f-url');
+    inp.value = b.url || '';
+    inp.oninput = () => { b.url = inp.value; };
+  }
+}
+
+function render() {
+  if (!symbols || !model) return;
+  buildTabs();
+  renderGrid();
+  renderForm();
+}
+
+async function load() {
+  try {
+    const [s, p] = await Promise.all([
+      fetch('/api/symbols').then(r => r.json()),
+      fetch('/api/pages').then(r => r.json()),
+    ]);
+    symbols = s; model = p;
+    render();
+  } catch (e) {
+    showBanner('error', 'Failed to load: ' + e);
+  }
+}
+
+el('save').onclick = async () => {
+  try {
+    const r = await fetch('/api/pages', {
+      method: 'PUT',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(model),
+    });
+    const j = await r.json();
+    if (j.ok) showBanner('toast', 'Saved');
+    else showBanner('error',
+      `Error at ${j.at || '?'}: ${j.error || 'unknown'}`);
+  } catch (e) {
+    showBanner('error', 'Save failed: ' + e);
+  }
+};
+
+el('export').onclick = () => {
+  const blob = new Blob([JSON.stringify(model, null, 2)],
+                        {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'pages.json';
+  a.click();
+};
+
+el('import-btn').onclick = () => el('import').click();
+el('import').onchange = e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const parsed = JSON.parse(reader.result);
+      if (!parsed.pages) throw new Error('not a pages.json');
+      model = parsed; render();
+      showBanner('toast', 'Imported (click Save to persist)');
+    } catch (err) {
+      showBanner('error', 'Import failed: ' + err);
+    }
+  };
+  reader.readAsText(f);
+};
+
+el('reset').onclick = () => el('confirm').classList.add('open');
+el('confirm-no').onclick = () => el('confirm').classList.remove('open');
+el('confirm-yes').onclick = async () => {
+  el('confirm').classList.remove('open');
+  try {
+    const r = await fetch('/api/reset', {method:'POST'});
+    const j = await r.json();
+    if (j.ok) { await load(); showBanner('toast', 'Reset'); }
+    else showBanner('error', j.error || 'reset failed');
+  } catch (e) {
+    showBanner('error', 'Reset failed: ' + e);
+  }
+};
+
+document.addEventListener('DOMContentLoaded', load);
+</script>
+</body>
+</html>
