@@ -163,9 +163,20 @@ void executeAction(const Action& a) {
   switch (a.kind) {
   case ActionKind::None:
     break;
-  case ActionKind::Key:
-    bleCombo.write(*a.p.keyPtr);
+  case ActionKind::Key: {
+    uint8_t mm = a.p.key.modMask;
+    if (mm & 0x01) bleCombo.keyPress(KEY_LEFT_SHIFT);
+    if (mm & 0x02) bleCombo.keyPress(KEY_LEFT_CTRL);
+    if (mm & 0x04) bleCombo.keyPress(KEY_LEFT_ALT);
+    if (mm & 0x08) bleCombo.keyPress(KEY_LEFT_GUI);
+    if (mm == 0) {
+      bleCombo.write(*a.p.key.keyPtr);
+    } else {
+      bleCombo.keyPress(*a.p.key.keyPtr);
+      bleCombo.keyReleaseAll();
+    }
     break;
+  }
   case ActionKind::MediaKey:
     bleCombo.write(*a.p.mediaPtr);
     break;

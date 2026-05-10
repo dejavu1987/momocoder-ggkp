@@ -133,6 +133,14 @@ static const KeyEntry keyTable[] = {
   {"9",           &KEY_DIGIT_9},
 };
 
+struct ModEntry { const char* name; uint8_t bit; };
+static const ModEntry modTable[] = {
+  {"SHIFT", 0x01},
+  {"CTRL",  0x02},
+  {"ALT",   0x04},
+  {"GUI",   0x08},
+};
+
 struct MediaEntry { const char* name; const MediaKeyReport* ptr; };
 static const MediaEntry mediaTable[] = {
   {"PLAY_PAUSE",  &KEY_MEDIA_PLAY_PAUSE},
@@ -245,7 +253,22 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
         errAt  = "key";
         return false;
       }
-      out.action.p.keyPtr = e->ptr;
+      out.action.p.key.keyPtr  = e->ptr;
+      out.action.p.key.modMask = 0;
+      JsonArrayConst mods = obj["mods"];
+      if (!mods.isNull()) {
+        for (JsonVariantConst v : mods) {
+          const char* mn = v.as<const char*>();
+          const auto* me = lookup(modTable, mn);
+          if (!me) {
+            Serial.printf("[PAGECFG] unknown mod \"%s\"\n", mn ? mn : "(null)");
+            errMsg = String("unknown mod \"") + (mn ? mn : "(null)") + "\"";
+            errAt  = "mods";
+            return false;
+          }
+          out.action.p.key.modMask |= me->bit;
+        }
+      }
       break;
     }
     case ActionKind::MediaKey: {
@@ -614,8 +637,15 @@ static void serializeSlots(JsonArray arr, const Binding* slots) {
     o["action"] = actionName ? actionName : "key";
 
     switch (slots[i].action.kind) {
-      case ActionKind::Key:
-        o["key"] = keyNameFor(slots[i].action.p.keyPtr); break;
+      case ActionKind::Key: {
+        o["key"] = keyNameFor(slots[i].action.p.key.keyPtr);
+        uint8_t mm = slots[i].action.p.key.modMask;
+        if (mm != 0) {
+          JsonArray mods = o["mods"].to<JsonArray>();
+          for (const auto& e : modTable) if (mm & e.bit) mods.add(e.name);
+        }
+        break;
+      }
       case ActionKind::MediaKey:
         o["media"] = mediaNameFor(slots[i].action.p.mediaPtr); break;
       case ActionKind::MouseClick:
@@ -651,6 +681,8 @@ void pagesConfigSymbolsJson(String& out) {
   for (const auto& e : mediaTable)  media.add(e.name);
   JsonArray mb = doc["mouse_buttons"].to<JsonArray>();
   for (const auto& e : mouseBtnTable) mb.add(e.name);
+  JsonArray mods = doc["mods"].to<JsonArray>();
+  for (const auto& e : modTable) mods.add(e.name);
   JsonArray icons = doc["icons"].to<JsonArray>();
   for (const auto& e : iconTable) {
     JsonObject o = icons.add<JsonObject>();

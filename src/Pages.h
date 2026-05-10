@@ -6,7 +6,7 @@
 
 enum class ActionKind : uint8_t {
   None,
-  Key,           // bleCombo.write(*p.keyPtr) — single-byte HID code
+  Key,           // bleCombo.write(*p.key.keyPtr) — single-byte HID code (+ optional modMask)
   MediaKey,      // bleCombo.write(*p.mediaPtr) — multi-byte media report
   MouseClick,    // bleCombo.mouseClick(p.mouseBtn)
   ToggleScroll,  // scrollEnabled = !scrollEnabled
@@ -29,7 +29,10 @@ enum class ActionKind : uint8_t {
 struct Action {
   ActionKind kind;
   union {
-    const uint8_t*        keyPtr;
+    struct {
+      const uint8_t* keyPtr;
+      uint8_t        modMask;  // bitmask: 1=SHIFT, 2=CTRL, 4=ALT, 8=GUI
+    } key;
     const MediaKeyReport* mediaPtr;
     uint8_t               mouseBtn;
     int8_t                delta;
