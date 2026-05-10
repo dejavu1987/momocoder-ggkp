@@ -2,6 +2,7 @@
 #include "Keypad.h"
 #include <BLECombo.h>
 #include "BlePage.h"
+#include "EditorPage.h"
 #include "Icons.h"
 #include "ListPicker.h"
 #include "PagesConfig.h"
@@ -72,10 +73,29 @@ static const Binding bleBindings[] = {
   {0, {ActionKind::ListPickerSlot,    {.slot = 3}}},
 };
 
+// Page::Editor — opens the on-device pages.json editor. UP/DN navigate
+// (with implicit editorPageOnLeave); OK starts/stops the editor mode.
+// Long-press A is polled inside editorPageTick (mirrors WifiSetup).
+//   A : (none, long-press)  UP: nav-prev   B : —
+//   LT: —                    OK: toggle    RT: —
+//   C : —                    DN: nav-next  D : —
+static const Binding editorBindings[] = {
+  {0,                   {ActionKind::None,         {}}},
+  {ICON_CHEVRON_TOP,    {ActionKind::NavPrev,      {}}},
+  {0,                   {ActionKind::None,         {}}},
+  {0,                   {ActionKind::None,         {}}},
+  {0,                   {ActionKind::EditorToggle, {}}},
+  {0,                   {ActionKind::None,         {}}},
+  {0,                   {ActionKind::None,         {}}},
+  {ICON_CHEVRON_BOTTOM, {ActionKind::NavNext,      {}}},
+  {0,                   {ActionKind::None,         {}}},
+};
+
 const PageDef pageDefs[NUM_PAGES] = {
   {Page::Mouse,    mouseBindingsRt,  9},
   {Page::Media,    mediaBindingsRt,  9},
   {Page::Remote,   remoteBindingsRt, 9},
+  {Page::Editor,   editorBindings,   9},
   {Page::Wifi,     wifiBindings,     9},
   {Page::BLE,      bleBindings,      9},
   {Page::Settings, settingsBindings, 9},
@@ -153,9 +173,11 @@ void executeAction(const Action& a) {
     }
     break;
   case ActionKind::NavPrev:
+    if (currentPage == Page::Editor) editorPageOnLeave();
     --currentPage;
     break;
   case ActionKind::NavNext:
+    if (currentPage == Page::Editor) editorPageOnLeave();
     ++currentPage;
     break;
   case ActionKind::AdjustSens:
@@ -169,6 +191,9 @@ void executeAction(const Action& a) {
     break;
   case ActionKind::ForgetBonds:
     forgetAllBonds();
+    break;
+  case ActionKind::EditorToggle:
+    editorPageToggle();
     break;
   case ActionKind::WifiRequest:
     wifiRemoteFire(a.p.urlPart);

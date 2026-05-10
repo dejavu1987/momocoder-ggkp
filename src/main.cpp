@@ -24,6 +24,7 @@ BLECombo bleCombo("MomoCoderGGKP");
 #include "BlePage.h"
 #include "BondNicknames.h"
 #include "Display.h"
+#include "EditorPage.h"
 #include "Icons.h"
 #include "Keypad.h"
 #include "Pages.h"
@@ -281,6 +282,10 @@ void renderPage(const DisplayState &s) {
     blePageRender();
     return;
   }
+  if (s.page == Page::Editor) {
+    editorPageRender();
+    return;
+  }
   const PageDef &def = pageDefs[static_cast<int>(s.page)];
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_open_iconic_all_2x_t);
@@ -347,6 +352,7 @@ void printPage() {
 void loop(void) {
   updateConnState();
   wifiSetupTick();
+  editorPageTick();
 
   mouseEnabled = (currentPage == Page::Mouse || currentPage == Page::Settings);
 

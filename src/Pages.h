@@ -17,6 +17,7 @@ enum class ActionKind : uint8_t {
   AdjustDelay,   // mouseMoveDelay   += p.delta (clamped >= 5)
   EnterPairing,  // enterPairingMode()
   ForgetBonds,   // forgetAllBonds()
+  EditorToggle,  // editor page OK — start if Idle/Failed, stop if Running
   WifiRequest,   // wifiRemoteFire(p.urlPart) — connect-on-press HTTP GET
   CycleBrightness, // displayCycleBrightness() — low→mid→high
   ListPickerSlot,    // p.slot = 0..3 — A/B/C/D row select on a list page

@@ -3,15 +3,16 @@
 
 #include <BLECombo.h>
 
-constexpr int NUM_PAGES = 6;
+constexpr int NUM_PAGES = 7;
 
 enum class Page : int {
   Mouse = 0,    // air mouse active
   Media = 1,    // keyboard / media keys
   Remote = 2,   // wifi HTTP remote — connect-on-press to momoggkp.vercel.app
-  Wifi = 3,     // saved Wi-Fi configs: pick which one Remote uses
-  BLE = 4,      // saved BLE bonds: switch the active host
-  Settings = 5, // air mouse + sensitivity/delay tuning + BLE re-pairing
+  Editor = 3,   // on-device pages.json editor (Wi-Fi STA + mDNS server)
+  Wifi = 4,     // saved Wi-Fi configs: pick which one Remote uses
+  BLE = 5,      // saved BLE bonds: switch the active host
+  Settings = 6, // air mouse + sensitivity/delay tuning + BLE re-pairing
 };
 
 inline Page &operator++(Page &p) {
