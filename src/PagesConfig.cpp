@@ -219,17 +219,42 @@ static const T* lookup(const T (&table)[N], const char* name) {
 // of the failure. Also tees to Serial so existing log lines still appear.
 static bool resolveBinding(JsonObjectConst obj, Binding& out,
                            String& errMsg, String& errAt) {
-  const char* iconName = obj["icon"] | (const char*)nullptr;
-  const auto* iconEntry = lookup(iconTable, iconName);
-  if (!iconEntry) {
-    Serial.printf("[PAGECFG] unknown icon \"%s\"\n",
-                  iconName ? iconName : "(null)");
-    errMsg = String("unknown icon \"") +
-             (iconName ? iconName : "(null)") + "\"";
-    errAt  = "icon";
-    return false;
+  // Zero label by default. v2 docs never set it.
+  out.label[0] = 0;
+  const char* labelStr = obj["label"] | (const char*)nullptr;
+  bool haveLabel = (labelStr && labelStr[0] != 0);
+  if (haveLabel) {
+    size_t llen = strlen(labelStr);
+    if (llen >= sizeof(out.label)) {  // 4 → max 3 chars + NUL
+      Serial.printf("[PAGECFG] label \"%s\" too long\n", labelStr);
+      errMsg = "label too long (max 3 chars)";
+      errAt  = "label";
+      return false;
+    }
+    memcpy(out.label, labelStr, llen);
+    out.label[llen] = 0;
   }
-  out.icon = iconEntry->val;
+
+  const char* iconName = obj["icon"] | (const char*)nullptr;
+  if (!iconName || iconName[0] == 0) {
+    if (!haveLabel) {
+      // Existing system: every slot needs either icon or label.
+      Serial.println("[PAGECFG] slot missing both icon and label");
+      errMsg = "slot needs icon or label";
+      errAt  = "icon";
+      return false;
+    }
+    out.icon = 0;  // label-only slot
+  } else {
+    const auto* iconEntry = lookup(iconTable, iconName);
+    if (!iconEntry) {
+      Serial.printf("[PAGECFG] unknown icon \"%s\"\n", iconName);
+      errMsg = String("unknown icon \"") + iconName + "\"";
+      errAt  = "icon";
+      return false;
+    }
+    out.icon = iconEntry->val;
+  }
 
   const char* actionName = obj["action"] | (const char*)nullptr;
   const auto* actionEntry = lookup(actionTable, actionName);
@@ -639,8 +664,13 @@ bool pagesConfigApply(const char* json, size_t len,
 static void serializeSlots(JsonArray arr, const Binding* slots) {
   for (uint8_t i = 0; i < 9; ++i) {
     JsonObject o = arr.add<JsonObject>();
-    const char* iconName = iconNameFor(slots[i].icon);
-    o["icon"] = iconName ? iconName : "circle_x";  // shouldn't happen
+    if (slots[i].label[0] != 0) {
+      o["label"] = (const char*)slots[i].label;
+    }
+    if (slots[i].icon != 0) {
+      const char* iconName = iconNameFor(slots[i].icon);
+      if (iconName) o["icon"] = iconName;
+    }
     const char* actionName = actionNameFor(slots[i].action.kind);
     o["action"] = actionName ? actionName : "key";
 

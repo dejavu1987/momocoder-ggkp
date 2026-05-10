@@ -29,15 +29,15 @@
 //   LT: sens -10          OK: enter pairing     RT: sens +10
 //   C : delay -5          DN: nav-next          D : delay +5
 static const Binding settingsBindings[] = {
-  {ICON_TRASH,            {ActionKind::ForgetBonds,      {}}},
-  {ICON_CHEVRON_TOP,      {ActionKind::NavPrev,          {}}},
-  {ICON_SUN,              {ActionKind::CycleBrightness,  {}}},
-  {ICON_MINUS,            {ActionKind::AdjustSens,   {.delta = -10}}},
-  {ICON_BLUETOOTH,        {ActionKind::EnterPairing, {}}},
-  {ICON_PLUS,             {ActionKind::AdjustSens,   {.delta = +10}}},
-  {ICON_BOLT,             {ActionKind::AdjustDelay,  {.delta = -5}}},
-  {ICON_CHEVRON_BOTTOM,   {ActionKind::NavNext,      {}}},
-  {ICON_TIMER,            {ActionKind::AdjustDelay,  {.delta = +5}}},
+  {ICON_TRASH,            "", {ActionKind::ForgetBonds,      {}}},
+  {ICON_CHEVRON_TOP,      "", {ActionKind::NavPrev,          {}}},
+  {ICON_SUN,              "", {ActionKind::CycleBrightness,  {}}},
+  {ICON_MINUS,            "", {ActionKind::AdjustSens,   {.delta = -10}}},
+  {ICON_BLUETOOTH,        "", {ActionKind::EnterPairing, {}}},
+  {ICON_PLUS,             "", {ActionKind::AdjustSens,   {.delta = +10}}},
+  {ICON_BOLT,             "", {ActionKind::AdjustDelay,  {.delta = -5}}},
+  {ICON_CHEVRON_BOTTOM,   "", {ActionKind::NavNext,      {}}},
+  {ICON_TIMER,            "", {ActionKind::AdjustDelay,  {.delta = +5}}},
 };
 
 // Page::Wifi — saved Wi-Fi configs as a list-picker. The page itself
@@ -48,29 +48,29 @@ static const Binding settingsBindings[] = {
 //   LT: page back         OK: confirm    RT: page forward
 //   C : row 2 highlight   DN: nav-next   D : row 3 highlight
 static const Binding wifiBindings[] = {
-  {0, {ActionKind::ListPickerSlot,    {.slot = 0}}},
-  {0, {ActionKind::NavPrev,           {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 1}}},
-  {0, {ActionKind::ListPickerLeft,    {}}},
-  {0, {ActionKind::ListPickerConfirm, {}}},
-  {0, {ActionKind::ListPickerRight,   {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 2}}},
-  {0, {ActionKind::NavNext,           {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 3}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 0}}},
+  {0, "", {ActionKind::NavPrev,           {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 1}}},
+  {0, "", {ActionKind::ListPickerLeft,    {}}},
+  {0, "", {ActionKind::ListPickerConfirm, {}}},
+  {0, "", {ActionKind::ListPickerRight,   {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 2}}},
+  {0, "", {ActionKind::NavNext,           {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 3}}},
 };
 
 // Page::BLE — saved BLE bonds as a list-picker. Identical button
 // vocabulary to the Wifi page; dispatch routes through BlePage.
 static const Binding bleBindings[] = {
-  {0, {ActionKind::ListPickerSlot,    {.slot = 0}}},
-  {0, {ActionKind::NavPrev,           {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 1}}},
-  {0, {ActionKind::ListPickerLeft,    {}}},
-  {0, {ActionKind::ListPickerConfirm, {}}},
-  {0, {ActionKind::ListPickerRight,   {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 2}}},
-  {0, {ActionKind::NavNext,           {}}},
-  {0, {ActionKind::ListPickerSlot,    {.slot = 3}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 0}}},
+  {0, "", {ActionKind::NavPrev,           {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 1}}},
+  {0, "", {ActionKind::ListPickerLeft,    {}}},
+  {0, "", {ActionKind::ListPickerConfirm, {}}},
+  {0, "", {ActionKind::ListPickerRight,   {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 2}}},
+  {0, "", {ActionKind::NavNext,           {}}},
+  {0, "", {ActionKind::ListPickerSlot,    {.slot = 3}}},
 };
 
 // Page::Editor — opens the on-device pages.json editor. UP/DN navigate
@@ -80,15 +80,15 @@ static const Binding bleBindings[] = {
 //   LT: —                    OK: toggle    RT: —
 //   C : —                    DN: nav-next  D : —
 static const Binding editorBindings[] = {
-  {0,                   {ActionKind::None,         {}}},
-  {ICON_CHEVRON_TOP,    {ActionKind::NavPrev,      {}}},
-  {0,                   {ActionKind::None,         {}}},
-  {0,                   {ActionKind::None,         {}}},
-  {0,                   {ActionKind::EditorToggle, {}}},
-  {0,                   {ActionKind::None,         {}}},
-  {0,                   {ActionKind::None,         {}}},
-  {ICON_CHEVRON_BOTTOM, {ActionKind::NavNext,      {}}},
-  {0,                   {ActionKind::None,         {}}},
+  {0,                   "", {ActionKind::None,         {}}},
+  {ICON_CHEVRON_TOP,    "", {ActionKind::NavPrev,      {}}},
+  {0,                   "", {ActionKind::None,         {}}},
+  {0,                   "", {ActionKind::None,         {}}},
+  {0,                   "", {ActionKind::EditorToggle, {}}},
+  {0,                   "", {ActionKind::None,         {}}},
+  {0,                   "", {ActionKind::None,         {}}},
+  {ICON_CHEVRON_BOTTOM, "", {ActionKind::NavNext,      {}}},
+  {0,                   "", {ActionKind::None,         {}}},
 };
 
 // User-page entries point into the runtime userPages[] array, which is

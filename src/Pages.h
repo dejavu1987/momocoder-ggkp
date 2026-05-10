@@ -46,7 +46,8 @@ struct Action {
 //   slot 3 = LT  slot 4 = OK   slot 5 = RT
 //   slot 6 = C   slot 7 = DN   slot 8 = D
 struct Binding {
-  uint16_t icon;     // ICON_* glyph index, 0 = none
+  uint16_t icon;     // ICON_* glyph index, 0 = none (or label-only)
+  char     label[4]; // optional text label, NUL-terminated, "" if unused
   Action   action;
 };
 
