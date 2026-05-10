@@ -8,7 +8,7 @@ volatile unsigned long lastButtonPressTime = 0;
 const int buttonNames[NUM_BUTTONS] = {BTN_LT, BTN_RT, BTN_UP, BTN_DN, BTN_A,
                                       BTN_B,  BTN_C,  BTN_D,  BTN_OK};
 
-Page currentPage = Page::Mouse;
+Page currentPage = Page::User0;
 
 volatile int pressedButton = -1;
 

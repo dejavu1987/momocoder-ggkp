@@ -17,7 +17,11 @@ button{padding:.5em 1em;font-size:1em;border:1px solid var(--border);
        background:#fff;border-radius:.4em;cursor:pointer}
 button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
-.tabs{display:flex;gap:.4em;margin-bottom:.6em;align-items:stretch}
+.tabs{display:flex;gap:.4em;margin-bottom:.6em;align-items:stretch;
+      flex-wrap:wrap}
+.tab-add{flex:0 0 auto;padding:.5em .9em;font-size:1em;border:1px dashed var(--border);
+         border-radius:.4em;background:#fff;color:var(--muted);cursor:pointer}
+.tab-add:disabled{opacity:.4;cursor:default}
 .tab{flex:1;display:flex;align-items:center;border:1px solid var(--border);
      border-radius:.4em;background:#fff;overflow:hidden;min-width:0}
 .tab.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -124,6 +128,17 @@ input[type=file]{display:none}
   </div>
 </div>
 
+<div class="dlg" id="page-del-confirm">
+  <div class="dlg-inner">
+    <p><strong>Delete page <span id="page-del-name">?</span>?</strong></p>
+    <p>This removes 9 bindings. The change isn't persisted until you press Save.</p>
+    <div class="actions">
+      <button id="page-del-no">Cancel</button>
+      <button id="page-del-yes" class="danger">Delete</button>
+    </div>
+  </div>
+</div>
+
 <div class="dlg" id="cloud-confirm">
   <div class="dlg-inner">
     <p><strong>Replace current bindings with cloud backup?</strong></p>
@@ -171,7 +186,25 @@ const PARAM_FIELD = {
   wifi_request:  'url',
 };
 const NAME_MAX = 15;  // matches char[16] on the firmware side
+const PAGE_MAX = 8;   // matches MAX_USER_PAGES on the firmware side
 const V1_DEFAULT_NAMES = ['Mouse','Media','Remote'];
+
+// Blank 9-slot grid for a freshly-added page. Slots 1 and 7 are wired to
+// nav so the user can leave the page on the device even before binding
+// anything; everything else is `circle_x` + key:ESC (a benign default).
+function blankSlots() {
+  return [
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'chevron_top',    action:'nav_prev'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+    {icon:'chevron_bottom', action:'nav_next'},
+    {icon:'circle_x',       action:'key', key:'ESC'},
+  ];
+}
 
 let symbols = null;
 let model = null;
@@ -302,12 +335,53 @@ function buildTabs() {
       };
       ctl.appendChild(dnBtn);
 
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'tab-btn';
+      delBtn.title = 'Delete page';
+      delBtn.textContent = '🗑';
+      delBtn.disabled = (model.user_pages.length <= 1);
+      delBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (model.user_pages.length <= 1) return;
+        pendingDeleteIdx = i;
+        el('page-del-name').textContent = p.name || `Page ${i+1}`;
+        el('page-del-confirm').classList.add('open');
+      };
+      ctl.appendChild(delBtn);
+
       tab.appendChild(ctl);
     }
 
     t.appendChild(tab);
   });
+
+  // + Add page button — disabled at capacity. Lives at the end of the
+  // strip; wraps to a new row if the strip overflows.
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'tab-add';
+  add.textContent = '+ Add page';
+  add.disabled = (model.user_pages.length >= PAGE_MAX);
+  add.title = add.disabled
+    ? `Maximum ${PAGE_MAX} pages`
+    : 'Add a new page after the current one';
+  add.onclick = () => {
+    if (model.user_pages.length >= PAGE_MAX) return;
+    const newPage = {
+      name: `Page ${model.user_pages.length + 1}`,
+      mouse_enabled: false,
+      slots: blankSlots(),
+    };
+    model.user_pages.push(newPage);
+    currentPage = model.user_pages.length - 1;
+    currentSlot = 0;
+    render();
+  };
+  t.appendChild(add);
 }
+
+let pendingDeleteIdx = -1;
 
 function currentSlots() {
   const p = model.user_pages[currentPage];
@@ -508,6 +582,22 @@ el('import').onchange = e => {
     }
   };
   reader.readAsText(f);
+};
+
+el('page-del-no').onclick = () => {
+  pendingDeleteIdx = -1;
+  el('page-del-confirm').classList.remove('open');
+};
+el('page-del-yes').onclick = () => {
+  el('page-del-confirm').classList.remove('open');
+  if (pendingDeleteIdx < 0 || model.user_pages.length <= 1) return;
+  model.user_pages.splice(pendingDeleteIdx, 1);
+  if (currentPage >= model.user_pages.length) {
+    currentPage = model.user_pages.length - 1;
+  }
+  currentSlot = 0;
+  pendingDeleteIdx = -1;
+  render();
 };
 
 el('reset').onclick = () => el('confirm').classList.add('open');

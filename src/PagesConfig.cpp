@@ -7,7 +7,10 @@
 #include <string.h>
 
 // Runtime user-page array — public for Pages.cpp's pageDefs[] to reference.
-UserPage userPages[3];
+// Sized to MAX_USER_PAGES; the first numUserPages entries are populated by
+// the parser, the rest stay zero-initialised and unreachable via nav.
+UserPage userPages[MAX_USER_PAGES];
+uint8_t  numUserPages = 0;  // set during pagesConfigBegin's first commit
 
 static uint16_t bindingsRev = 0;
 uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
@@ -279,7 +282,8 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
 }
 
 struct PagesParse {
-  UserPage pages[3];
+  UserPage pages[MAX_USER_PAGES];
+  uint8_t  count;  // 1..MAX_USER_PAGES
 };
 
 // Parse a 9-element slot array into a Binding[9]. errAt suffix path matches
@@ -395,13 +399,25 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
       Serial.println("[PAGECFG] v2 missing 'user_pages'");
       return false;
     }
-    if (pages.size() != 3) {
-      errMsg = "user_pages must have 3 entries";
-      Serial.printf("[PAGECFG] user_pages has %u entries, want 3\n",
-                    (unsigned)pages.size());
+    size_t n = pages.size();
+    if (n == 0) {
+      errMsg = "user_pages must have at least 1 entry";
+      Serial.println("[PAGECFG] user_pages is empty");
       return false;
     }
-    for (uint8_t i = 0; i < 3; ++i) {
+    if (n > MAX_USER_PAGES) {
+      errMsg = String("user_pages exceeds ") + MAX_USER_PAGES + " entries";
+      Serial.printf("[PAGECFG] user_pages has %u entries, max is %d\n",
+                    (unsigned)n, MAX_USER_PAGES);
+      return false;
+    }
+    out.count = (uint8_t)n;
+    // Zero the trailing entries so any leftover bytes from a previous
+    // parse don't survive into the runtime arrays after commit().
+    for (uint8_t i = (uint8_t)n; i < MAX_USER_PAGES; ++i) {
+      memset(&out.pages[i], 0, sizeof(out.pages[i]));
+    }
+    for (uint8_t i = 0; i < (uint8_t)n; ++i) {
       if (!parseUserPage(pages[i].as<JsonObjectConst>(), out.pages[i],
                          i, errMsg, errAt)) {
         return false;
@@ -417,6 +433,10 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
       return false;
     }
     static const char* const V1_KEYS[3] = {"mouse", "media", "remote"};
+    out.count = 3;
+    for (uint8_t i = 3; i < MAX_USER_PAGES; ++i) {
+      memset(&out.pages[i], 0, sizeof(out.pages[i]));
+    }
     for (uint8_t i = 0; i < 3; ++i) {
       JsonArrayConst slots = pages[V1_KEYS[i]];
       if (slots.isNull()) {
@@ -446,9 +466,10 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
 }
 
 static void commit(const PagesParse& p) {
-  for (uint8_t i = 0; i < 3; ++i) {
+  for (uint8_t i = 0; i < MAX_USER_PAGES; ++i) {
     userPages[i] = p.pages[i];
   }
+  numUserPages = p.count;
 }
 
 static bool writeDefaultsToFs() {
@@ -582,7 +603,7 @@ void pagesConfigSerialize(String& out) {
   JsonDocument doc;
   doc["version"] = 2;
   JsonArray pages = doc["user_pages"].to<JsonArray>();
-  for (uint8_t i = 0; i < 3; ++i) {
+  for (uint8_t i = 0; i < numUserPages; ++i) {
     JsonObject p = pages.add<JsonObject>();
     p["name"]          = (const char*)userPages[i].name;
     p["mouse_enabled"] = userPages[i].mouseEnabled;

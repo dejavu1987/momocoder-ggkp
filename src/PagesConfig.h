@@ -33,9 +33,11 @@ uint16_t pagesConfigBindingsRevision();
 
 // Runtime user-page array for the JSON-driven pages. Populated by
 // pagesConfigBegin(); contents are stable until the next successful
-// pagesConfigApply / pagesConfigResetToDefaults. Exactly 3 entries —
-// see schema v2 in docs/superpowers/specs/2026-05-10-dynamic-pages-design.md.
-extern UserPage userPages[3];
+// pagesConfigApply / pagesConfigResetToDefaults. Length is variable
+// (numUserPages, 1..MAX_USER_PAGES); trailing entries are zero-initialised
+// and unreachable through page navigation. See Phase 2 spec in
+// docs/superpowers/specs/2026-05-10-dynamic-pages-phase2-design.md.
+extern UserPage userPages[MAX_USER_PAGES];
 
 // Render the current runtime binding arrays to a canonical pages.json
 // string (round-trips through pagesConfigApply).

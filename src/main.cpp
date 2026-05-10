@@ -326,8 +326,7 @@ void renderPage(const DisplayState &s) {
     // Show the scroll / drag overlay on any user page that has mouse
     // enabled — those toggles only meaningfully apply while the air mouse
     // is active.
-    int pageIdx = (int)s.page;
-    if (pageIdx < 3 && userPages[pageIdx].mouseEnabled &&
+    if (isUserPage(s.page) && userPages[(int)s.page].mouseEnabled &&
         (s.scroll || s.drag)) {
       u8g2.setFont(u8g2_font_5x7_tr);
       if (s.scroll) u8g2.drawStr(0, 6, "S");
@@ -340,7 +339,7 @@ void renderPage(const DisplayState &s) {
 
 void printPage() {
   if (oledAsleep) return;
-  static DisplayState last = {ConnState::Booting, Page::Mouse,
+  static DisplayState last = {ConnState::Booting, Page::User0,
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
@@ -379,12 +378,20 @@ void loop(void) {
   wifiSetupTick();
   editorPageTick();
 
+  // Defensive clamp: if a /pages.json apply just shrunk numUserPages and
+  // currentPage now sits in the inactive user-page tail (User<n..MAX-1>),
+  // hop to the last valid user page. In normal flow the user is always on
+  // Page::Editor while applying, so this is belt-and-braces.
+  if ((int)currentPage >= numUserPages && (int)currentPage < MAX_USER_PAGES) {
+    currentPage = (Page)(numUserPages - 1);
+  }
+
   // Settings always wakes the MPU (so sensitivity/delay tuning gives live
   // feedback). Otherwise air-mouse runs only when the active user page has
   // mouse_enabled set in /pages.json (default: first user page only).
-  int pageIdx = (int)currentPage;
   mouseEnabled = (currentPage == Page::Settings) ||
-                 (pageIdx < 3 && userPages[pageIdx].mouseEnabled);
+                 (isUserPage(currentPage) &&
+                  userPages[(int)currentPage].mouseEnabled);
 
   static bool prevMouseEnabled = true;  // setup() already woke the MPU
   if (mouseEnabled != prevMouseEnabled) {

@@ -91,14 +91,21 @@ static const Binding editorBindings[] = {
   {0,                   {ActionKind::None,         {}}},
 };
 
-// First three entries point into the runtime userPages[] array, which is
-// loaded from /pages.json by PagesConfig. The Page::Mouse / Media / Remote
-// enum names are retained as rotation slot labels — Phase 1 keeps the count
-// at 3 user pages, but each can be renamed and reordered in the editor.
+// User-page entries point into the runtime userPages[] array, which is
+// loaded from /pages.json by PagesConfig. All MAX_USER_PAGES slots are
+// pre-wired here; only the first numUserPages are reachable via page
+// navigation. Trailing userPages[] entries are zero-initialised, so even
+// if findBinding() were called for an inactive slot it would return a
+// no-op binding rather than dereferencing garbage.
 const PageDef pageDefs[NUM_PAGES] = {
-  {Page::Mouse,    userPages[0].slots, 9},
-  {Page::Media,    userPages[1].slots, 9},
-  {Page::Remote,   userPages[2].slots, 9},
+  {Page::User0,    userPages[0].slots, 9},
+  {Page::User1,    userPages[1].slots, 9},
+  {Page::User2,    userPages[2].slots, 9},
+  {Page::User3,    userPages[3].slots, 9},
+  {Page::User4,    userPages[4].slots, 9},
+  {Page::User5,    userPages[5].slots, 9},
+  {Page::User6,    userPages[6].slots, 9},
+  {Page::User7,    userPages[7].slots, 9},
   {Page::Editor,   editorBindings,   9},
   {Page::Wifi,     wifiBindings,     9},
   {Page::BLE,      bleBindings,      9},

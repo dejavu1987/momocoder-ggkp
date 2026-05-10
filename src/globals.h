@@ -2,26 +2,50 @@
 #define GLOBALS_H
 
 #include <BLECombo.h>
+#include <stdint.h>
 
-constexpr int NUM_PAGES = 7;
+// User-page count is runtime-variable (1..MAX_USER_PAGES). System pages
+// are pinned at fixed enum values above the user-page block so their
+// identity stays compile-time. NUM_PAGES is the compile-time slot count
+// for pageDefs[]; the actual rotation is numUserPages + NUM_SYSTEM_PAGES.
+constexpr int MAX_USER_PAGES   = 8;
+constexpr int NUM_SYSTEM_PAGES = 4;
+constexpr int NUM_PAGES        = MAX_USER_PAGES + NUM_SYSTEM_PAGES;
 
 enum class Page : int {
-  Mouse = 0,    // air mouse active
-  Media = 1,    // keyboard / media keys
-  Remote = 2,   // wifi HTTP remote — connect-on-press to momoggkp.vercel.app
-  Editor = 3,   // on-device pages.json editor (Wi-Fi STA + mDNS server)
-  Wifi = 4,     // saved Wi-Fi configs: pick which one Remote uses
-  BLE = 5,      // saved BLE bonds: switch the active host
-  Settings = 6, // air mouse + sensitivity/delay tuning + BLE re-pairing
+  User0 = 0, User1, User2, User3, User4, User5, User6, User7,
+  Editor   = MAX_USER_PAGES,     // 8  — on-device pages.json editor
+  Wifi     = 9,                  // saved Wi-Fi configs picker
+  BLE      = 10,                 // saved BLE bonds picker
+  Settings = 11,                 // sensitivity/delay/brightness + BLE pairing
 };
 
+extern uint8_t numUserPages;     // 1..MAX_USER_PAGES, set by PagesConfig
+
+inline bool isUserPage(Page p) {
+  return static_cast<int>(p) < numUserPages;
+}
+
 inline Page &operator++(Page &p) {
-  p = static_cast<Page>((static_cast<int>(p) + 1) % NUM_PAGES);
+  int v = static_cast<int>(p);
+  if (v < numUserPages - 1)             v += 1;                     // user → next user
+  else if (v < MAX_USER_PAGES)          v = static_cast<int>(Page::Editor);
+  else if (v < static_cast<int>(Page::Settings)) v += 1;            // system → next system
+  else                                  v = 0;                      // wrap to User0
+  p = static_cast<Page>(v);
   return p;
 }
 
 inline Page &operator--(Page &p) {
-  p = static_cast<Page>((static_cast<int>(p) - 1 + NUM_PAGES) % NUM_PAGES);
+  int v = static_cast<int>(p);
+  if (v == 0)                                       v = static_cast<int>(Page::Settings);
+  else if (v <= MAX_USER_PAGES)                     v -= 1;          // user (or Editor) → previous
+  else if (v <= static_cast<int>(Page::Settings))   v -= 1;          // system → previous system / last user
+  // After the predecessor step, if we're now in the inactive user-page
+  // tail (Editor decremented into User<n..MAX-1>), jump to the last
+  // active user page.
+  if (v >= numUserPages && v < MAX_USER_PAGES) v = numUserPages - 1;
+  p = static_cast<Page>(v);
   return p;
 }
 
