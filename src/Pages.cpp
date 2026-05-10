@@ -7,6 +7,7 @@
 #include "ListPicker.h"
 #include "PagesConfig.h"
 #include "Settings.h"
+#include "TypeStringPicker.h"
 #include "WifiRemote.h"
 #include "Display.h"
 #include "WifiPage.h"
@@ -139,6 +140,7 @@ const Binding* findBinding(Page page, int button) {
 // host one. Used by executeAction()'s ListPicker* arms to drive the
 // generic primitives without per-page wrapper functions.
 static ListPickerView* currentListPickerView() {
+  if (typeStringPickerActive()) return typeStringPickerGetView();
   switch (currentPage) {
     case Page::Wifi: return wifiPageGetView();
     case Page::BLE:  return blePageGetView();
@@ -195,11 +197,13 @@ void executeAction(const Action& a) {
     }
     break;
   case ActionKind::NavPrev:
+    if (typeStringPickerActive()) typeStringPickerClose();
     if (currentPage == Page::Editor) editorPageOnLeave();
     --currentPage;
     pageBannerShow();
     break;
   case ActionKind::NavNext:
+    if (typeStringPickerActive()) typeStringPickerClose();
     if (currentPage == Page::Editor) editorPageOnLeave();
     ++currentPage;
     pageBannerShow();
@@ -235,12 +239,19 @@ void executeAction(const Action& a) {
     if (auto* v = currentListPickerView()) listPickerOnRight(*v);
     break;
   case ActionKind::ListPickerConfirm:
+    if (typeStringPickerActive()) {
+      typeStringPickerOnConfirm();
+      break;
+    }
     // Confirm dispatches by item kind, so it stays page-specific.
     switch (currentPage) {
       case Page::Wifi: wifiPageOnConfirm(); break;
       case Page::BLE:  blePageOnConfirm();  break;
       default: break;
     }
+    break;
+  case ActionKind::TypeString:
+    typeStringPickerOpen(a.p.typeString.entries, a.p.typeString.count);
     break;
   }
 }
