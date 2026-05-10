@@ -38,7 +38,7 @@ static const uint8_t KEY_SPACE_CH = ' ';
 // defaults; user_pages[0] is the (former) Mouse page with
 // mouse_enabled=true, [1] is Media, [2] is Remote.
 static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
-  "version": 2,
+  "version": 3,
   "user_pages": [
     {
       "name": "Mouse",
@@ -430,6 +430,38 @@ static bool parseUserPage(JsonObjectConst obj, UserPage& out,
   return parseSlotArray(slots, out.slots, pageIdx, errMsg, errAt);
 }
 
+// Shared between v2 and v3 arms: both schemas use the same `user_pages`
+// array shape. v3 adds optional `mods` / `label` / `type_string` fields
+// which `parseUserPage` already tolerates as absent.
+static bool parseUserPagesArray(JsonArrayConst pages, PagesParse& out,
+                                String& errMsg, String& errAt) {
+  size_t n = pages.size();
+  if (n == 0) {
+    errMsg = "user_pages must have at least 1 entry";
+    Serial.println("[PAGECFG] user_pages is empty");
+    return false;
+  }
+  if (n > MAX_USER_PAGES) {
+    errMsg = String("user_pages exceeds ") + MAX_USER_PAGES + " entries";
+    Serial.printf("[PAGECFG] user_pages has %u entries, max is %d\n",
+                  (unsigned)n, MAX_USER_PAGES);
+    return false;
+  }
+  out.count = (uint8_t)n;
+  // Zero the trailing entries so any leftover bytes from a previous
+  // parse don't survive into the runtime arrays after commit().
+  for (uint8_t i = (uint8_t)n; i < MAX_USER_PAGES; ++i) {
+    memset(&out.pages[i], 0, sizeof(out.pages[i]));
+  }
+  for (uint8_t i = 0; i < (uint8_t)n; ++i) {
+    if (!parseUserPage(pages[i].as<JsonObjectConst>(), out.pages[i],
+                       i, errMsg, errAt)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
                           String& errMsg, String& errAt) {
   errMsg = ""; errAt = "";
@@ -440,41 +472,17 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
     Serial.printf("[PAGECFG] parse error: %s\n", err.c_str());
     return false;
   }
-  // Default to v1 if absent (older test fixtures). v1 and v2 are the only
-  // accepted versions.
+  // Default to v1 if absent (older test fixtures). v1, v2 and v3 are the
+  // only accepted versions.
   int ver = doc["version"] | 1;
-  if (ver == 2) {
+  if (ver == 2 || ver == 3) {
     JsonArrayConst pages = doc["user_pages"];
     if (pages.isNull()) {
       errMsg = "missing 'user_pages' array";
-      Serial.println("[PAGECFG] v2 missing 'user_pages'");
+      Serial.println("[PAGECFG] missing 'user_pages'");
       return false;
     }
-    size_t n = pages.size();
-    if (n == 0) {
-      errMsg = "user_pages must have at least 1 entry";
-      Serial.println("[PAGECFG] user_pages is empty");
-      return false;
-    }
-    if (n > MAX_USER_PAGES) {
-      errMsg = String("user_pages exceeds ") + MAX_USER_PAGES + " entries";
-      Serial.printf("[PAGECFG] user_pages has %u entries, max is %d\n",
-                    (unsigned)n, MAX_USER_PAGES);
-      return false;
-    }
-    out.count = (uint8_t)n;
-    // Zero the trailing entries so any leftover bytes from a previous
-    // parse don't survive into the runtime arrays after commit().
-    for (uint8_t i = (uint8_t)n; i < MAX_USER_PAGES; ++i) {
-      memset(&out.pages[i], 0, sizeof(out.pages[i]));
-    }
-    for (uint8_t i = 0; i < (uint8_t)n; ++i) {
-      if (!parseUserPage(pages[i].as<JsonObjectConst>(), out.pages[i],
-                         i, errMsg, errAt)) {
-        return false;
-      }
-    }
-    return true;
+    return parseUserPagesArray(pages, out, errMsg, errAt);
   }
   if (ver == 1) {
     JsonObjectConst pages = doc["pages"];
@@ -659,7 +667,7 @@ static void serializeSlots(JsonArray arr, const Binding* slots) {
 
 void pagesConfigSerialize(String& out) {
   JsonDocument doc;
-  doc["version"] = 2;
+  doc["version"] = 3;
   JsonArray pages = doc["user_pages"].to<JsonArray>();
   for (uint8_t i = 0; i < numUserPages; ++i) {
     JsonObject p = pages.add<JsonObject>();
