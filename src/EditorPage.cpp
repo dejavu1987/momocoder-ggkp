@@ -1,4 +1,5 @@
 #include "EditorPage.h"
+#include "EditorServer.h"
 #include "Display.h"
 #include "HwUtil.h"
 #include "Keypad.h"
@@ -35,6 +36,7 @@ static void teardownNetwork() {
     MDNS.end();
     mdnsUp = false;
   }
+  editorServerStop();
   wifiPowerOff();
   if (cpuBumped) {
     cpuRestore("EDITOR");
@@ -122,6 +124,7 @@ void editorPageTick() {
         } else {
           Serial.println("[EDITOR] mDNS begin failed; IP-only access");
         }
+        editorServerStart();
         enterPhase(EditorPhase::Running);
         break;
       }
@@ -134,7 +137,7 @@ void editorPageTick() {
       break;
     }
     case EditorPhase::Running:
-      // Server tick lands in Task 7.
+      editorServerTick();
       break;
     case EditorPhase::Stopping: {
       teardownNetwork();

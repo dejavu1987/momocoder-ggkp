@@ -1,0 +1,145 @@
+#include "EditorServer.h"
+#include <Arduino.h>
+#include <WiFi.h>
+#include <WiFiServer.h>
+#include <WiFiClient.h>
+
+static WiFiServer server(80);
+static bool       running = false;
+
+static const size_t MAX_HEADER     = 2048;
+static const size_t MAX_BODY       = 8192;
+static const unsigned long REQ_TIMEOUT_MS = 5000;
+
+void editorServerStart() {
+  if (running) return;
+  server.begin();
+  running = true;
+  Serial.println("[EDITOR-SRV] listening on :80");
+}
+
+void editorServerStop() {
+  if (!running) return;
+  server.stop();
+  running = false;
+  Serial.println("[EDITOR-SRV] stopped");
+}
+
+// Read and parse one HTTP request. Caller is responsible for closing the
+// client. Returns true on a complete header read; on PUT the body is
+// available in `body` (capped to MAX_BODY).
+struct Req {
+  String method;
+  String path;
+  size_t contentLen;
+  String body;
+};
+
+static bool readRequest(WiFiClient& cli, Req& r) {
+  unsigned long deadline = millis() + REQ_TIMEOUT_MS;
+  String header;
+  while (millis() < deadline) {
+    while (cli.available()) {
+      int c = cli.read();
+      if (c < 0) break;
+      header += (char)c;
+      if (header.length() >= 4 && header.endsWith("\r\n\r\n")) goto headerDone;
+      if (header.length() > MAX_HEADER) return false;
+    }
+    delay(2);
+  }
+  return false;
+ headerDone:
+  int sp1 = header.indexOf(' ');
+  int sp2 = header.indexOf(' ', sp1 + 1);
+  if (sp1 < 0 || sp2 < 0) return false;
+  r.method = header.substring(0, sp1);
+  r.path   = header.substring(sp1 + 1, sp2);
+
+  r.contentLen = 0;
+  int cl = header.indexOf("Content-Length:");
+  if (cl < 0) cl = header.indexOf("content-length:");
+  if (cl >= 0) {
+    int eol = header.indexOf("\r\n", cl);
+    r.contentLen = (size_t)header.substring(cl + 15, eol).toInt();
+  }
+
+  if (r.contentLen > 0) {
+    if (r.contentLen > MAX_BODY) {
+      // Don't read the body. Return true so the caller can send 413
+      // based on r.contentLen instead of the generic 400 path.
+      return true;
+    }
+    r.body.reserve(r.contentLen);
+    deadline = millis() + REQ_TIMEOUT_MS;
+    while (r.body.length() < r.contentLen && millis() < deadline) {
+      while (cli.available() && r.body.length() < r.contentLen) {
+        int c = cli.read();
+        if (c < 0) break;
+        r.body += (char)c;
+      }
+      delay(2);
+    }
+    if (r.body.length() < r.contentLen) return false;
+  }
+  return true;
+}
+
+static void sendStatus(WiFiClient& cli, int code, const char* phrase,
+                       const char* contentType, const String& body) {
+  cli.printf("HTTP/1.1 %d %s\r\n", code, phrase);
+  cli.printf("Content-Type: %s\r\n", contentType);
+  cli.printf("Content-Length: %u\r\n", (unsigned)body.length());
+  cli.print("Connection: close\r\n\r\n");
+  cli.print(body);
+}
+
+static void send404(WiFiClient& cli) {
+  sendStatus(cli, 404, "Not Found", "text/plain", String("not found\n"));
+}
+
+static void send413(WiFiClient& cli) {
+  sendStatus(cli, 413, "Payload Too Large", "application/json",
+             String("{\"ok\":false,\"error\":\"body too large\"}"));
+}
+
+static void serveRoot(WiFiClient& cli) {
+  // Replaced in Task 11 to serve data/editor.html. Placeholder for now.
+  String body = F("<!DOCTYPE html><html><body>"
+                  "<h1>GGKP editor (placeholder)</h1>"
+                  "<p>Server is up.</p></body></html>");
+  sendStatus(cli, 200, "OK", "text/html", body);
+}
+
+static void dispatch(WiFiClient& cli, const Req& r) {
+  Serial.printf("[EDITOR-SRV] %s %s len=%u\n",
+                r.method.c_str(), r.path.c_str(), (unsigned)r.contentLen);
+  if (r.method == "GET" && r.path == "/") {
+    serveRoot(cli);
+    return;
+  }
+  send404(cli);
+}
+
+void editorServerTick() {
+  if (!running) return;
+  WiFiClient cli = server.available();
+  if (!cli) return;
+  Req r;
+  if (!readRequest(cli, r)) {
+    // Best-effort: send 400 if anything is still readable.
+    sendStatus(cli, 400, "Bad Request", "text/plain", String("bad request\n"));
+    cli.flush();
+    cli.stop();
+    return;
+  }
+  if (r.contentLen > MAX_BODY) {
+    send413(cli);
+    cli.flush();
+    cli.stop();
+    return;
+  }
+  dispatch(cli, r);
+  cli.flush();
+  cli.stop();
+}
