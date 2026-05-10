@@ -45,4 +45,10 @@ void pagesConfigSerialize(String& out);
 // Returns false if the FS write or parse fails (very unusual).
 bool pagesConfigResetToDefaults(String& errMsg);
 
+// Render the firmware-curated symbol tables (actions / keys / media /
+// mouse_buttons / icons) as JSON. Editor UI uses this to populate
+// dropdowns. New symbols require a firmware rebuild — the editor cannot
+// extend the set.
+void pagesConfigSymbolsJson(String& out);
+
 #endif // PAGESCONFIG_H

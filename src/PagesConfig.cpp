@@ -460,6 +460,26 @@ void pagesConfigSerialize(String& out) {
   serializeJson(doc, out);
 }
 
+void pagesConfigSymbolsJson(String& out) {
+  JsonDocument doc;
+  JsonArray actions = doc["actions"].to<JsonArray>();
+  for (const auto& e : actionTable) actions.add(e.name);
+  JsonArray keys = doc["keys"].to<JsonArray>();
+  for (const auto& e : keyTable)    keys.add(e.name);
+  JsonArray media = doc["media"].to<JsonArray>();
+  for (const auto& e : mediaTable)  media.add(e.name);
+  JsonArray mb = doc["mouse_buttons"].to<JsonArray>();
+  for (const auto& e : mouseBtnTable) mb.add(e.name);
+  JsonArray icons = doc["icons"].to<JsonArray>();
+  for (const auto& e : iconTable) {
+    JsonObject o = icons.add<JsonObject>();
+    o["name"]  = e.name;
+    o["glyph"] = e.val;
+  }
+  out = "";
+  serializeJson(doc, out);
+}
+
 bool pagesConfigResetToDefaults(String& errMsg) {
   errMsg = "";
   if (!writeDefaultsToFs()) {
