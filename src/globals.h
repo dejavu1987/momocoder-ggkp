@@ -70,4 +70,12 @@ extern int mouseMoveDelay;
 void enterPairingMode();
 void forgetAllBonds();
 
+// Show a transient full-screen banner with the current user page's name.
+// Triggered on page nav (when landing on a user page) and on OLED wake.
+// No-op when currentPage is a system page. The banner expires after a
+// fixed window (see PAGE_BANNER_MS in main.cpp), at which point the
+// regular icon grid resumes.
+void pageBannerShow();
+bool pageBannerActive();
+
 #endif // GLOBALS_H

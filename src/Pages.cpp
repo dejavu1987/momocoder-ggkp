@@ -186,10 +186,12 @@ void executeAction(const Action& a) {
   case ActionKind::NavPrev:
     if (currentPage == Page::Editor) editorPageOnLeave();
     --currentPage;
+    pageBannerShow();
     break;
   case ActionKind::NavNext:
     if (currentPage == Page::Editor) editorPageOnLeave();
     ++currentPage;
+    pageBannerShow();
     break;
   case ActionKind::AdjustSens:
     adjustClamped(mouseSensitivity, a.p.delta, 10);

@@ -221,6 +221,19 @@ bool scrollEnabled = false;
 bool dragEnabled = false;
 bool oledAsleep = false;
 
+// Page-name banner. millis() deadline; 0 means inactive. The banner's
+// rising-edge is set by pageBannerShow() (called from Pages.cpp nav arms
+// and the OLED-wake path here); it expires implicitly by time.
+constexpr unsigned long PAGE_BANNER_MS = 1400;
+static unsigned long pageBannerUntilMs = 0;
+void pageBannerShow() {
+  if (!isUserPage(currentPage)) return;
+  pageBannerUntilMs = millis() + PAGE_BANNER_MS;
+}
+bool pageBannerActive() {
+  return pageBannerUntilMs != 0 && (long)(millis() - pageBannerUntilMs) < 0;
+}
+
 // Encodes everything that affects what's drawn on screen so the display only
 // repaints on a real change (full-buffer streaming over I²C is ~10 ms).
 struct DisplayState {
@@ -244,6 +257,7 @@ struct DisplayState {
   uint8_t  setupShowQr;      // QR overlay toggle in WaitingForClient/Submit
   uint8_t  editorPhase;      // (uint8_t)EditorPhase
   uint16_t bindingsRevision; // bumped on every pagesConfigApply/Reset
+  uint8_t  banner;           // 1 while the page-name banner is visible
 
   bool operator!=(const DisplayState &o) const {
     return conn != o.conn || page != o.page || scroll != o.scroll ||
@@ -262,9 +276,44 @@ struct DisplayState {
            setupHighlight != o.setupHighlight ||
            setupShowQr    != o.setupShowQr    ||
            editorPhase    != o.editorPhase    ||
-           bindingsRevision != o.bindingsRevision;
+           bindingsRevision != o.bindingsRevision ||
+           banner         != o.banner;
   }
 };
+
+// Full-screen page-name banner. Picks the largest font that fits within
+// the 64-pixel width; falls back to 5x7 with visual truncation when even
+// that overflows. Centered horizontally and vertically.
+static void renderPageBanner(const char* name) {
+  u8g2.clearBuffer();
+  // Try fonts from largest to smallest. Stop on the first one whose
+  // rendered width fits the panel.
+  static const uint8_t* const fonts[] = {
+    u8g2_font_7x13_tr,
+    u8g2_font_6x10_tr,
+    u8g2_font_5x7_tr,
+  };
+  static const int baselines[] = {30, 28, 28};
+  size_t pick = sizeof(fonts) / sizeof(fonts[0]) - 1;
+  for (size_t i = 0; i < sizeof(fonts) / sizeof(fonts[0]); ++i) {
+    u8g2.setFont(fonts[i]);
+    if ((int)u8g2.getStrWidth(name) <= SCREEN_WIDTH - 2) { pick = i; break; }
+  }
+  u8g2.setFont(fonts[pick]);
+  // Even with 5x7 and a 15-char name, width can exceed 64. Truncate
+  // visually to whatever fits.
+  char buf[20];
+  strncpy(buf, name, sizeof(buf) - 1);
+  buf[sizeof(buf) - 1] = 0;
+  while (buf[0] && (int)u8g2.getStrWidth(buf) > SCREEN_WIDTH - 2) {
+    buf[strlen(buf) - 1] = 0;
+  }
+  int w = u8g2.getStrWidth(buf);
+  int x = (SCREEN_WIDTH - w) / 2;
+  if (x < 0) x = 0;
+  u8g2.drawStr(x, baselines[pick], buf);
+  u8g2.sendBuffer();
+}
 
 void renderStatusScreen(ConnState s) {
   u8g2.clearBuffer();
@@ -289,6 +338,13 @@ void renderStatusScreen(ConnState s) {
 }
 
 void renderPage(const DisplayState &s) {
+  // Transient page-name banner takes precedence on user pages — system
+  // pages have stable identities (Editor/Wifi/BLE/Settings) and don't
+  // need the visual reminder.
+  if (s.banner && isUserPage(s.page)) {
+    renderPageBanner(userPages[(int)s.page].name);
+    return;
+  }
   if (s.page == Page::Wifi) {
     wifiPageRender();
     return;
@@ -344,7 +400,7 @@ void printPage() {
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFF, 0xFFFF, -2, 0xFF,
-                              0xFF, 0xFFFF};
+                              0xFF, 0xFFFF, 0xFF};
   WifiPageDigest wd = wifiPageGetDigest();
   BlePageDigest  bd = blePageGetDigest();
   WifiSetupDigest sd = wifiSetupGetDigest();
@@ -358,7 +414,8 @@ void printPage() {
                       sd.state, sd.pickerPage, sd.highlight,
                       sd.showQr,
                       (uint8_t)editorPageGetPhase(),
-                      pagesConfigBindingsRevision()};
+                      pagesConfigBindingsRevision(),
+                      (uint8_t)pageBannerActive()};
   if (now != last) {
     last = now;
     if (wifiSetupIsActive()) {
@@ -413,6 +470,7 @@ void loop(void) {
     Serial.println(")");
     displaySetPowerSave(false);
     oledAsleep = false;
+    pageBannerShow();   // remind the user which page they're on
     delay(DEBOUNCE_MS);
     pressedButton = -1;
   } else if (pressedButton != -1) {
