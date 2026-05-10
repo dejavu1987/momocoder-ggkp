@@ -88,6 +88,10 @@ Endpoints (plain HTTP, port 80, no auth — LAN trust):
 - `GET /api/symbols` → firmware-curated lookup tables (icons / actions / keys / media / mouse-buttons) for UI dropdowns
 - `PUT /api/pages` → `pagesConfigApply`: validate, persist verbatim to `/pages.json`, hot-reload (200 `{"ok":true}` or 400 `{"ok":false,"error":"…","at":"pages.<page>[N].<field>"}`)
 - `POST /api/reset` → restore compiled-in defaults
+- `POST /api/cloud/push` → push the current bindings as a new snapshot
+- `POST /api/cloud/restore` → restore the latest cloud snapshot (back-compat shortcut)
+- `GET /api/cloud/list` → snapshot list `[{ts, idx}]` for the picker
+- `POST /api/cloud/restore-at` → body `{"idx": N}`, restore a specific snapshot
 
 The editor UI (`data/editor.html`) is one self-contained file (~14 KB) — no build pipeline, no external assets. 22 inline SVGs match the curated `iconTable`. A 3×3 grid mirrors the device layout; selecting a slot opens an action-params form whose fields swap based on the chosen action. Save / Reset / Export (download JSON) / Import (load + review before save) live below the grid.
 

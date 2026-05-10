@@ -140,12 +140,15 @@ input[type=file]{display:none}
 </div>
 
 <div class="dlg" id="cloud-confirm">
-  <div class="dlg-inner">
-    <p><strong>Replace current bindings with cloud backup?</strong></p>
-    <p>Any unsaved or un-pushed local edits will be overwritten.</p>
+  <div class="dlg-inner" style="min-width:18em">
+    <p><strong>Restore from cloud backup</strong></p>
+    <p style="color:var(--muted);font-size:.9em">
+      Pick a snapshot. Your current unsaved or un-pushed local edits will be overwritten.
+    </p>
+    <div id="cloud-list" style="max-height:14em;overflow:auto;
+                                margin:.4em 0">Loading…</div>
     <div class="actions">
       <button id="cloud-confirm-no">Cancel</button>
-      <button id="cloud-confirm-yes" class="danger">Restore</button>
     </div>
   </div>
 </div>
@@ -627,20 +630,67 @@ el('cloud-push').onclick = async () => {
   }
 };
 
-el('cloud-restore').onclick = () => el('cloud-confirm').classList.add('open');
-el('cloud-confirm-no').onclick = () =>
-  el('cloud-confirm').classList.remove('open');
-el('cloud-confirm-yes').onclick = async () => {
+function formatTs(ms) {
+  if (!ms || ms === 0) return 'legacy snapshot';
+  const d = new Date(ms);
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ` +
+         `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+async function populateCloudList() {
+  const box = el('cloud-list');
+  box.textContent = 'Loading…';
+  try {
+    const r = await fetch('/api/cloud/list');
+    if (r.status === 502) {
+      box.innerHTML = '<em>Cloud unreachable — try again later.</em>';
+      return;
+    }
+    const j = await r.json();
+    const snapshots = (j && j.snapshots) || [];
+    if (!snapshots.length) {
+      box.innerHTML = '<em>No cloud backups yet — Push first.</em>';
+      return;
+    }
+    box.innerHTML = '';
+    snapshots.forEach(s => {
+      const row = document.createElement('div');
+      row.style.cssText = 'display:flex;align-items:center;gap:.5em;' +
+                          'padding:.4em 0;border-top:1px solid var(--border)';
+      const lbl = document.createElement('div');
+      lbl.style.flex = '1';
+      lbl.textContent = formatTs(s.ts) + (s.idx === 0 ? ' (latest)' : '');
+      const btn = document.createElement('button');
+      btn.className = 'danger';
+      btn.textContent = 'Restore';
+      btn.onclick = () => restoreAt(s.idx, formatTs(s.ts));
+      row.appendChild(lbl);
+      row.appendChild(btn);
+      box.appendChild(row);
+    });
+  } catch (e) {
+    box.innerHTML = `<em>Failed to load: ${e}</em>`;
+  }
+}
+
+async function restoreAt(idx, label) {
+  if (!confirm(`Restore snapshot from ${label}? ` +
+               `Your current bindings will be replaced.`)) return;
   el('cloud-confirm').classList.remove('open');
   showBanner('toast', 'Restoring…');
   try {
-    const r = await fetch('/api/cloud/restore', {method:'POST'});
+    const r = await fetch('/api/cloud/restore-at', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({idx}),
+    });
     const j = await r.json();
     if (j.ok) {
       await load();
-      showBanner('toast', 'Restored from cloud');
+      showBanner('toast', `Restored from ${label}`);
     } else if (r.status === 404) {
-      showBanner('error', 'No cloud backup yet — Push first');
+      showBanner('error', 'Snapshot not found (it may have been evicted)');
     } else {
       const where = j.at ? ` at ${j.at}` : '';
       showBanner('error', `Restore failed${where}: ${j.error || 'unknown'}`);
@@ -648,7 +698,14 @@ el('cloud-confirm-yes').onclick = async () => {
   } catch (e) {
     showBanner('error', 'Restore failed: ' + e);
   }
+}
+
+el('cloud-restore').onclick = () => {
+  el('cloud-confirm').classList.add('open');
+  populateCloudList();
 };
+el('cloud-confirm-no').onclick = () =>
+  el('cloud-confirm').classList.remove('open');
 
 document.addEventListener('DOMContentLoaded', load);
 </script>

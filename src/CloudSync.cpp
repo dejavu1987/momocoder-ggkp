@@ -10,10 +10,13 @@ static const uint16_t PORT = 443;
 static const unsigned long READ_TIMEOUT_MS = 6000;
 static const size_t   MAX_RESPONSE_BYTES = 16 * 1024;
 
-// Shared transport for push/restore. method = "GET" or "PUT". Body is
-// non-empty only on PUT. Caller has already associated to Wi-Fi (we're
-// running inside the editor server, so STA is up).
-static CloudResult doRequest(const char* method, const String* body) {
+// Shared transport for push/restore/list. method = "GET" or "PUT". Body
+// is non-empty only on PUT. path is the request path including any
+// dynamic segment (e.g. "/api/pages-backup", "/api/pages-backup/list",
+// "/api/pages-backup/at/3"). Caller has already associated to Wi-Fi
+// (we're running inside the editor server, so STA is up).
+static CloudResult doRequest(const char* method, const char* path,
+                             const String* body) {
   CloudResult r{false, -1, String()};
 
   WiFiClientSecure cli;
@@ -29,7 +32,9 @@ static CloudResult doRequest(const char* method, const String* body) {
   Serial.printf("[CLOUD] tls connected in %lums\n", millis() - t0);
 
   cli.print(method);
-  cli.print(" /api/pages-backup HTTP/1.1\r\nHost: ");
+  cli.print(" ");
+  cli.print(path);
+  cli.print(" HTTP/1.1\r\nHost: ");
   cli.print(HOST);
   cli.print("\r\nUser-Agent: GGKP/1\r\nAuthorization: Bearer ");
   cli.print(DEVICE_TOKEN);
@@ -92,10 +97,22 @@ static CloudResult doRequest(const char* method, const String* body) {
 
 CloudResult cloudPush(const String& pagesJson) {
   Serial.printf("[CLOUD] push %u bytes\n", (unsigned)pagesJson.length());
-  return doRequest("PUT", &pagesJson);
+  return doRequest("PUT", "/api/pages-backup", &pagesJson);
 }
 
 CloudResult cloudRestore() {
-  Serial.println("[CLOUD] restore");
-  return doRequest("GET", nullptr);
+  Serial.println("[CLOUD] restore (latest)");
+  return doRequest("GET", "/api/pages-backup", nullptr);
+}
+
+CloudResult cloudListBackups() {
+  Serial.println("[CLOUD] list");
+  return doRequest("GET", "/api/pages-backup/list", nullptr);
+}
+
+CloudResult cloudRestoreAt(int idx) {
+  Serial.printf("[CLOUD] restore at idx=%d\n", idx);
+  char path[40];
+  snprintf(path, sizeof(path), "/api/pages-backup/at/%d", idx);
+  return doRequest("GET", path, nullptr);
 }

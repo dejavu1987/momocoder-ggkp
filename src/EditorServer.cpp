@@ -199,11 +199,68 @@ static void dispatch(WiFiClient& cli, const Req& r) {
     }
     return;
   }
+  // Restore the latest snapshot — back-compat shortcut over the picker.
   if (r.method == "POST" && r.path == "/api/cloud/restore") {
     CloudResult cr = cloudRestore();
     if (cr.httpStatus == 404) {
       sendJson(cli, 404, "Not Found",
                String("{\"ok\":false,\"error\":\"no cloud backup yet\"}"));
+      return;
+    }
+    if (!cr.ok) {
+      String body;
+      JsonDocument doc;
+      doc["ok"]     = false;
+      doc["error"]  = cr.body.length() ? cr.body : String("transport error");
+      doc["status"] = cr.httpStatus;
+      serializeJson(doc, body);
+      sendJson(cli, 502, "Bad Gateway", body);
+      return;
+    }
+    String em, ea;
+    if (pagesConfigApply(cr.body.c_str(), cr.body.length(), em, ea)) {
+      sendJson(cli, 200, "OK", String("{\"ok\":true}"));
+    } else {
+      String body;
+      JsonDocument doc;
+      doc["ok"]    = false;
+      doc["error"] = em;
+      doc["at"]    = ea;
+      serializeJson(doc, body);
+      sendJson(cli, 400, "Bad Request", body);
+    }
+    return;
+  }
+  // Snapshot list — proxied verbatim to the editor UI's picker.
+  if (r.method == "GET" && r.path == "/api/cloud/list") {
+    CloudResult cr = cloudListBackups();
+    if (!cr.ok) {
+      String body;
+      JsonDocument doc;
+      doc["ok"]     = false;
+      doc["error"]  = cr.body.length() ? cr.body : String("transport error");
+      doc["status"] = cr.httpStatus;
+      serializeJson(doc, body);
+      sendJson(cli, 502, "Bad Gateway", body);
+      return;
+    }
+    sendJson(cli, 200, "OK", cr.body);
+    return;
+  }
+  // Restore a specific snapshot by index. Body: {"idx": <int>}.
+  if (r.method == "POST" && r.path == "/api/cloud/restore-at") {
+    JsonDocument req;
+    DeserializationError perr = deserializeJson(req, r.body);
+    if (perr || !req["idx"].is<int>()) {
+      sendJson(cli, 400, "Bad Request",
+               String("{\"ok\":false,\"error\":\"missing or non-int idx\"}"));
+      return;
+    }
+    int idx = req["idx"].as<int>();
+    CloudResult cr = cloudRestoreAt(idx);
+    if (cr.httpStatus == 404) {
+      sendJson(cli, 404, "Not Found",
+               String("{\"ok\":false,\"error\":\"snapshot not found\"}"));
       return;
     }
     if (!cr.ok) {
