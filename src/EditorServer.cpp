@@ -4,6 +4,7 @@
 #include <WiFi.h>
 #include <WiFiServer.h>
 #include <WiFiClient.h>
+#include <ArduinoJson.h>
 
 static WiFiServer server(80);
 static bool       running = false;
@@ -134,6 +135,22 @@ static void dispatch(WiFiClient& cli, const Req& r) {
     String body;
     pagesConfigSymbolsJson(body);
     sendJson(cli, 200, "OK", body);
+    return;
+  }
+  if (r.method == "PUT" && r.path == "/api/pages") {
+    String em, ea;
+    bool ok = pagesConfigApply(r.body.c_str(), r.body.length(), em, ea);
+    if (ok) {
+      sendJson(cli, 200, "OK", String("{\"ok\":true}"));
+    } else {
+      String body;
+      JsonDocument doc;
+      doc["ok"]    = false;
+      doc["error"] = em;
+      doc["at"]    = ea;
+      serializeJson(doc, body);
+      sendJson(cli, 400, "Bad Request", body);
+    }
     return;
   }
   send404(cli);
