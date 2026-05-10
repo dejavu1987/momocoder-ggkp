@@ -3,6 +3,7 @@
 
 #include "Pages.h"
 #include "globals.h"
+#include <WString.h>
 #include <stdint.h>
 
 // Loads /pages.json from LittleFS and populates Mouse/Media/Remote binding
@@ -15,6 +16,20 @@
 //
 // Call once in setup(), before any code reads bindings.
 void pagesConfigBegin();
+
+// Validate + persist + hot-reload a candidate pages.json document.
+// Atomic: either the whole document is accepted (file rewritten and
+// runtime arrays updated) or nothing changes. On failure, fills errMsg
+// with a human-readable reason and errAt with a JSON-ish path like
+// "pages.remote[3].icon" (empty if not slot-scoped). Bumps the bindings
+// revision counter on success.
+bool pagesConfigApply(const char* json, size_t len,
+                      String& errMsg, String& errAt);
+
+// Monotonically increasing on every successful pagesConfigApply /
+// pagesConfigResetToDefaults. Used by main.cpp's DisplayState cache so
+// the OLED repaints after a save.
+uint16_t pagesConfigBindingsRevision();
 
 // Runtime binding arrays for the JSON-driven pages. Populated by
 // pagesConfigBegin(); contents are stable for the rest of the boot.

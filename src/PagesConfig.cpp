@@ -11,6 +11,9 @@ Binding mouseBindingsRt[9];
 Binding mediaBindingsRt[9];
 Binding remoteBindingsRt[9];
 
+static uint16_t bindingsRev = 0;
+uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
+
 // 'f' literal needs storage so &KEY_F_LOWER is well-defined for the
 // keyPtr field; mirrors the same trick used by the legacy compile-time
 // table.
@@ -135,14 +138,18 @@ static const T* lookup(const T (&table)[N], const char* name) {
 }
 
 // Resolve one JSON binding object to a runtime Binding. Returns false on
-// any unrecognised field — the caller falls back to the compiled-in
-// default for the whole load.
-static bool resolveBinding(JsonObjectConst obj, Binding& out) {
+// any unrecognised field; fills errMsg/errAt with a structured description
+// of the failure. Also tees to Serial so existing log lines still appear.
+static bool resolveBinding(JsonObjectConst obj, Binding& out,
+                           String& errMsg, String& errAt) {
   const char* iconName = obj["icon"] | (const char*)nullptr;
   const auto* iconEntry = lookup(iconTable, iconName);
   if (!iconEntry) {
     Serial.printf("[PAGECFG] unknown icon \"%s\"\n",
                   iconName ? iconName : "(null)");
+    errMsg = String("unknown icon \"") +
+             (iconName ? iconName : "(null)") + "\"";
+    errAt  = "icon";
     return false;
   }
   out.icon = iconEntry->val;
@@ -152,6 +159,9 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
   if (!actionEntry) {
     Serial.printf("[PAGECFG] unknown action \"%s\"\n",
                   actionName ? actionName : "(null)");
+    errMsg = String("unknown action \"") +
+             (actionName ? actionName : "(null)") + "\"";
+    errAt  = "action";
     return false;
   }
   out.action.kind = actionEntry->kind;
@@ -162,6 +172,8 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
       const auto* e = lookup(keyTable, k);
       if (!e) {
         Serial.printf("[PAGECFG] unknown key \"%s\"\n", k ? k : "(null)");
+        errMsg = String("unknown key \"") + (k ? k : "(null)") + "\"";
+        errAt  = "key";
         return false;
       }
       out.action.p.keyPtr = e->ptr;
@@ -172,6 +184,8 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
       const auto* e = lookup(mediaTable, m);
       if (!e) {
         Serial.printf("[PAGECFG] unknown media key \"%s\"\n", m ? m : "(null)");
+        errMsg = String("unknown media \"") + (m ? m : "(null)") + "\"";
+        errAt  = "media";
         return false;
       }
       out.action.p.mediaPtr = e->ptr;
@@ -183,6 +197,9 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
       if (!e) {
         Serial.printf("[PAGECFG] unknown mouse button \"%s\"\n",
                       b ? b : "(null)");
+        errMsg = String("unknown mouse button \"") +
+                 (b ? b : "(null)") + "\"";
+        errAt  = "button";
         return false;
       }
       out.action.p.mouseBtn = e->val;
@@ -192,13 +209,15 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
       const char* u = obj["url"] | (const char*)nullptr;
       if (!u) {
         Serial.println("[PAGECFG] wifi_request missing url");
+        errMsg = "missing url";
+        errAt  = "url";
         return false;
       }
       size_t ulen = strlen(u);
       if (ulen >= sizeof(out.action.p.urlPart)) {
-        Serial.printf("[PAGECFG] wifi_request url \"%s\" too long (%u, max %u)\n",
-                      u, (unsigned)ulen,
-                      (unsigned)(sizeof(out.action.p.urlPart) - 1));
+        Serial.printf("[PAGECFG] wifi_request url \"%s\" too long\n", u);
+        errMsg = "url too long (max 15 chars)";
+        errAt  = "url";
         return false;
       }
       memcpy(out.action.p.urlPart, u, ulen);
@@ -214,47 +233,72 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out) {
     default:
       Serial.printf("[PAGECFG] action \"%s\" not allowed in JSON pages\n",
                     actionName);
+      errMsg = String("action \"") + actionName + "\" not user-mappable";
+      errAt  = "action";
       return false;
   }
   return true;
 }
 
-static bool parsePageArray(JsonArrayConst arr, Binding* out, const char* name) {
+struct PagesParse {
+  Binding mouse[9];
+  Binding media[9];
+  Binding remote[9];
+};
+
+static bool parsePageArray(JsonArrayConst arr, Binding* out,
+                            const char* name,
+                            String& errMsg, String& errAt) {
   if (arr.size() != 9) {
+    errMsg  = "page has wrong size";
+    errAt   = String("pages.") + name;
     Serial.printf("[PAGECFG] page \"%s\" has %u entries, want 9\n",
                   name, (unsigned)arr.size());
     return false;
   }
   for (uint8_t i = 0; i < 9; ++i) {
-    if (!resolveBinding(arr[i].as<JsonObjectConst>(), out[i])) {
-      Serial.printf("[PAGECFG] page \"%s\" slot %u rejected\n", name, i);
+    if (!resolveBinding(arr[i].as<JsonObjectConst>(), out[i],
+                        errMsg, errAt)) {
+      // resolveBinding sets errMsg; we add the slot to errAt.
+      char buf[40];
+      snprintf(buf, sizeof(buf), "pages.%s[%u].%s",
+               name, (unsigned)i,
+               errAt.length() ? errAt.c_str() : "(slot)");
+      errAt = buf;
+      Serial.printf("[PAGECFG] page \"%s\" slot %u rejected: %s\n",
+                    name, i, errMsg.c_str());
       return false;
     }
   }
   return true;
 }
 
-static bool parseAll(const char* json, size_t len) {
+static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
+                          String& errMsg, String& errAt) {
+  errMsg = ""; errAt = "";
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, json, len);
   if (err) {
+    errMsg = err.c_str();
     Serial.printf("[PAGECFG] parse error: %s\n", err.c_str());
     return false;
   }
   JsonObjectConst pages = doc["pages"];
   if (!pages) {
+    errMsg = "missing 'pages' object";
     Serial.println("[PAGECFG] missing 'pages' object");
     return false;
   }
-  Binding tmpMouse[9], tmpMedia[9], tmpRemote[9];
-  if (!parsePageArray(pages["mouse"],  tmpMouse,  "mouse"))  return false;
-  if (!parsePageArray(pages["media"],  tmpMedia,  "media"))  return false;
-  if (!parsePageArray(pages["remote"], tmpRemote, "remote")) return false;
-  // Commit only after all three pages parsed cleanly.
-  memcpy(mouseBindingsRt,  tmpMouse,  sizeof(tmpMouse));
-  memcpy(mediaBindingsRt,  tmpMedia,  sizeof(tmpMedia));
-  memcpy(remoteBindingsRt, tmpRemote, sizeof(tmpRemote));
+  if (!parsePageArray(pages["mouse"],  out.mouse,  "mouse",  errMsg, errAt)) return false;
+  if (!parsePageArray(pages["media"],  out.media,  "media",  errMsg, errAt)) return false;
+  if (!parsePageArray(pages["remote"], out.remote, "remote", errMsg, errAt)) return false;
   return true;
+}
+
+static void commit(const PagesParse& p) {
+  memcpy(mouseBindingsRt,  p.mouse,  sizeof(p.mouse));
+  memcpy(mediaBindingsRt,  p.media,  sizeof(p.media));
+  memcpy(remoteBindingsRt, p.remote, sizeof(p.remote));
 }
 
 static bool writeDefaultsToFs() {
@@ -286,9 +330,14 @@ static bool loadFromFs() {
   }
   String body = f.readString();
   f.close();
-  bool ok = parseAll(body.c_str(), body.length());
-  if (ok) Serial.printf("[PAGECFG] loaded /pages.json (%u bytes)\n",
-                        (unsigned)sz);
+  PagesParse tmp;
+  String em, ea;
+  bool ok = parseAllToTmp(body.c_str(), body.length(), tmp, em, ea);
+  if (ok) {
+    commit(tmp);
+    Serial.printf("[PAGECFG] loaded /pages.json (%u bytes)\n",
+                  (unsigned)sz);
+  }
   return ok;
 }
 
@@ -297,7 +346,12 @@ void pagesConfigBegin() {
   // after any catastrophic FS corruption — we'll just rewrite defaults.
   if (!LittleFS.begin(true)) {
     Serial.println("[PAGECFG] LittleFS mount failed — using compiled defaults");
-    parseAll(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON));
+    PagesParse tmp;
+    String em, ea;
+    if (parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
+                      tmp, em, ea)) {
+      commit(tmp);
+    }
     return;
   }
   Serial.printf("[PAGECFG] FS mounted, %u/%u bytes used\n",
@@ -309,7 +363,45 @@ void pagesConfigBegin() {
   // (corrupt / version mismatch / unknown symbol). Either way, rewrite
   // the defaults so the user can read them, and use the in-RAM copy.
   writeDefaultsToFs();
-  if (!parseAll(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON))) {
+  PagesParse tmp;
+  String em, ea;
+  if (!parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
+                     tmp, em, ea)) {
     Serial.println("[PAGECFG] FATAL: compiled defaults rejected own parser");
+    return;
   }
+  commit(tmp);
+}
+
+bool pagesConfigApply(const char* json, size_t len,
+                      String& errMsg, String& errAt) {
+  errMsg = ""; errAt = "";
+  if (len == 0 || len > 8192) {
+    errMsg = "body size out of range";
+    return false;
+  }
+  PagesParse tmp;
+  if (!parseAllToTmp(json, len, tmp, errMsg, errAt)) return false;
+
+  // Persist the user's exact bytes before committing the parsed runtime
+  // arrays. If the FS write fails, runtime stays on the previous config.
+  File f = LittleFS.open("/pages.json", "w");
+  if (!f) {
+    errMsg = "could not open /pages.json for write";
+    errAt  = "";
+    return false;
+  }
+  size_t n = f.write((const uint8_t*)json, len);
+  f.close();
+  if (n != len) {
+    errMsg = "FS write incomplete";
+    errAt  = "";
+    return false;
+  }
+
+  commit(tmp);
+  bindingsRev++;
+  Serial.printf("[PAGECFG] applied (%u bytes), rev=%u\n",
+                (unsigned)len, (unsigned)bindingsRev);
+  return true;
 }
