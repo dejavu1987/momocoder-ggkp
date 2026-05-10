@@ -17,8 +17,19 @@ uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
 
 // 'f' literal needs storage so &KEY_F_LOWER is well-defined for the
 // keyPtr field; mirrors the same trick used by the legacy compile-time
-// table.
+// table. Digit storage follows the same pattern.
 static const uint8_t KEY_F_LOWER = 'f';
+static const uint8_t KEY_DIGIT_0 = '0';
+static const uint8_t KEY_DIGIT_1 = '1';
+static const uint8_t KEY_DIGIT_2 = '2';
+static const uint8_t KEY_DIGIT_3 = '3';
+static const uint8_t KEY_DIGIT_4 = '4';
+static const uint8_t KEY_DIGIT_5 = '5';
+static const uint8_t KEY_DIGIT_6 = '6';
+static const uint8_t KEY_DIGIT_7 = '7';
+static const uint8_t KEY_DIGIT_8 = '8';
+static const uint8_t KEY_DIGIT_9 = '9';
+static const uint8_t KEY_SPACE_CH = ' ';
 
 // Compiled-in default JSON (schema v2). Written to FS on first boot.
 // Kept in sync with data/pages.json — `pio run -t buildfs && uploadfs`
@@ -100,9 +111,26 @@ static const ActionEntry actionTable[] = {
 struct KeyEntry { const char* name; const uint8_t* ptr; };
 static const KeyEntry keyTable[] = {
   {"ESC",         &KEY_ESC},
+  {"ENTER",       &KEY_RETURN},
+  {"TAB",         &KEY_TAB},
+  {"BACKSPACE",   &KEY_BACKSPACE},
+  {"DELETE",      &KEY_DELETE},
+  {"SPACE",       &KEY_SPACE_CH},
   {"LEFT_ARROW",  &KEY_LEFT_ARROW},
   {"RIGHT_ARROW", &KEY_RIGHT_ARROW},
+  {"UP_ARROW",    &KEY_UP_ARROW},
+  {"DOWN_ARROW",  &KEY_DOWN_ARROW},
   {"F",           &KEY_F_LOWER},
+  {"0",           &KEY_DIGIT_0},
+  {"1",           &KEY_DIGIT_1},
+  {"2",           &KEY_DIGIT_2},
+  {"3",           &KEY_DIGIT_3},
+  {"4",           &KEY_DIGIT_4},
+  {"5",           &KEY_DIGIT_5},
+  {"6",           &KEY_DIGIT_6},
+  {"7",           &KEY_DIGIT_7},
+  {"8",           &KEY_DIGIT_8},
+  {"9",           &KEY_DIGIT_9},
 };
 
 struct MediaEntry { const char* name; const MediaKeyReport* ptr; };
