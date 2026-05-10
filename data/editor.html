@@ -221,6 +221,8 @@ function renderForm() {
   });
   actSel.onchange = () => {
     b.action = actSel.value;
+    // Clear all param fields so any auto-default the previous render
+    // wrote (e.g. b.key = symbols.keys[0]) doesn't leak across actions.
     delete b.key; delete b.media; delete b.button; delete b.url;
     renderForm();
     renderGrid();

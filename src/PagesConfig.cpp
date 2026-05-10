@@ -304,6 +304,15 @@ static bool parseAllToTmp(const char* json, size_t len, PagesParse& out,
     Serial.printf("[PAGECFG] parse error: %s\n", err.c_str());
     return false;
   }
+  // Soft version check — accepts missing version (legacy on-device files
+  // wrote it but old test fixtures may not have). Rejects v != 1 so a
+  // future schema bump can detect old documents.
+  int ver = doc["version"] | 1;
+  if (ver != 1) {
+    errMsg = String("unsupported version ") + ver;
+    Serial.printf("[PAGECFG] unsupported version %d\n", ver);
+    return false;
+  }
   JsonObjectConst pages = doc["pages"];
   if (!pages) {
     errMsg = "missing 'pages' object";

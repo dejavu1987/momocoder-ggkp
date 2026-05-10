@@ -21,9 +21,7 @@ static bool          btnAWasDown = false;
 
 static const unsigned long ASSOC_TIMEOUT_MS = 8000;
 
-EditorPhase editorPageGetPhase()      { return phase; }
-IPAddress   editorPageGetIp()         { return editorIp; }
-const char* editorPageGetFailReason() { return failReason; }
+EditorPhase editorPageGetPhase() { return phase; }
 
 static void enterPhase(EditorPhase p) {
   Serial.printf("[EDITOR] %u -> %u\n", (unsigned)phase, (unsigned)p);

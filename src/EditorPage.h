@@ -1,7 +1,6 @@
 #ifndef EDITORPAGE_H
 #define EDITORPAGE_H
 
-#include <IPAddress.h>
 #include <stdint.h>
 
 enum class EditorPhase : uint8_t {
@@ -13,19 +12,17 @@ enum class EditorPhase : uint8_t {
 };
 
 // State machine + OLED render for Page::Editor. Lifecycle:
-//   OK    -> editorPageToggle() -> Idle/Failed -> Starting -> Running
-//                                  Running     -> Stopping -> Idle
-//   long-press A or page-nav exit:
-//                                  any non-Idle -> Stopping -> Idle
+//   OK toggle:   Idle/Failed -> Starting -> Running -> Stopping -> Idle
+//   Long-press A: deferred stop via Stopping (one extra tick)
+//   Page nav:    synchronous stop, no Stopping phase — caller is leaving
+//                this tick, so teardown must complete before nav.
 void editorPageToggle();
-void editorPageStop();          // idempotent; called by long-press and page-leave
-void editorPageOnLeave();       // alias for editorPageStop, called by NavPrev/NavNext
+void editorPageStop();          // long-press A: deferred via Stopping phase
+void editorPageOnLeave();       // page nav: synchronous teardown, no Stopping
 
 void editorPageTick();          // call every loop() iteration
 void editorPageRender();        // call from main.cpp's renderPage when on Editor
 
 EditorPhase editorPageGetPhase();
-IPAddress   editorPageGetIp();           // valid only in Running
-const char* editorPageGetFailReason();   // empty unless Failed
 
 #endif // EDITORPAGE_H
