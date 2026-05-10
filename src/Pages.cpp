@@ -41,28 +41,13 @@ static const Binding settingsBindings[] = {
   {ICON_TIMER,            "", {ActionKind::AdjustDelay,  {.delta = +5}}},
 };
 
-// Page::Wifi — saved Wi-Fi configs as a list-picker. The page itself
-// renders the list (see renderPage in main.cpp); these bindings only
-// route button presses through the picker's three-action vocabulary
-// (Slot, Left/Right paginate, Confirm) plus the universal UP/DN nav.
+// Shared list-picker button vocabulary. Used by Page::Wifi, Page::BLE,
+// and the TypeStringPicker overlay (via Keypad.cpp), since all three
+// drive identical row/page/confirm primitives.
 //   A : row 0 highlight   UP: nav-prev   B : row 1 highlight
 //   LT: page back         OK: confirm    RT: page forward
 //   C : row 2 highlight   DN: nav-next   D : row 3 highlight
-static const Binding wifiBindings[] = {
-  {0, "", {ActionKind::ListPickerSlot,    {.slot = 0}}},
-  {0, "", {ActionKind::NavPrev,           {}}},
-  {0, "", {ActionKind::ListPickerSlot,    {.slot = 1}}},
-  {0, "", {ActionKind::ListPickerLeft,    {}}},
-  {0, "", {ActionKind::ListPickerConfirm, {}}},
-  {0, "", {ActionKind::ListPickerRight,   {}}},
-  {0, "", {ActionKind::ListPickerSlot,    {.slot = 2}}},
-  {0, "", {ActionKind::NavNext,           {}}},
-  {0, "", {ActionKind::ListPickerSlot,    {.slot = 3}}},
-};
-
-// Page::BLE — saved BLE bonds as a list-picker. Identical button
-// vocabulary to the Wifi page; dispatch routes through BlePage.
-static const Binding bleBindings[] = {
+const Binding pickerBindings[9] = {
   {0, "", {ActionKind::ListPickerSlot,    {.slot = 0}}},
   {0, "", {ActionKind::NavPrev,           {}}},
   {0, "", {ActionKind::ListPickerSlot,    {.slot = 1}}},
@@ -108,8 +93,8 @@ const PageDef pageDefs[NUM_PAGES] = {
   {Page::User6,    userPages[6].slots, 9},
   {Page::User7,    userPages[7].slots, 9},
   {Page::Editor,   editorBindings,   9},
-  {Page::Wifi,     wifiBindings,     9},
-  {Page::BLE,      bleBindings,      9},
+  {Page::Wifi,     pickerBindings,   9},
+  {Page::BLE,      pickerBindings,   9},
   {Page::Settings, settingsBindings, 9},
 };
 

@@ -83,6 +83,10 @@ struct PageDef {
 
 extern const PageDef pageDefs[NUM_PAGES];
 
+// Shared list-picker button vocabulary, used by Wifi/BLE pages and the
+// TypeStringPicker overlay.
+extern const Binding pickerBindings[9];
+
 // Slot index 0..8 for a BTN_* pin number, matching the row-major layout
 // above. Returns -1 for unknown buttons.
 int slotForButton(int button);
