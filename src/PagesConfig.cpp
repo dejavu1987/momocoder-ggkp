@@ -128,6 +128,27 @@ static const IconEntry iconTable[] = {
   {"volume_low",          ICON_VOLUME_LOW},
 };
 
+static const char* iconNameFor(uint16_t glyph) {
+  for (const auto& e : iconTable) if (e.val == glyph) return e.name;
+  return nullptr;
+}
+static const char* actionNameFor(ActionKind k) {
+  for (const auto& e : actionTable) if (e.kind == k) return e.name;
+  return nullptr;
+}
+static const char* keyNameFor(const uint8_t* ptr) {
+  for (const auto& e : keyTable) if (e.ptr == ptr) return e.name;
+  return nullptr;
+}
+static const char* mediaNameFor(const MediaKeyReport* ptr) {
+  for (const auto& e : mediaTable) if (e.ptr == ptr) return e.name;
+  return nullptr;
+}
+static const char* mouseBtnNameFor(uint8_t v) {
+  for (const auto& e : mouseBtnTable) if (e.val == v) return e.name;
+  return nullptr;
+}
+
 template <typename T, size_t N>
 static const T* lookup(const T (&table)[N], const char* name) {
   if (!name) return nullptr;
@@ -403,5 +424,58 @@ bool pagesConfigApply(const char* json, size_t len,
   bindingsRev++;
   Serial.printf("[PAGECFG] applied (%u bytes), rev=%u\n",
                 (unsigned)len, (unsigned)bindingsRev);
+  return true;
+}
+
+static void serializePage(JsonArray arr, const Binding* page) {
+  for (uint8_t i = 0; i < 9; ++i) {
+    JsonObject o = arr.add<JsonObject>();
+    const char* iconName = iconNameFor(page[i].icon);
+    o["icon"] = iconName ? iconName : "circle_x";  // shouldn't happen
+    const char* actionName = actionNameFor(page[i].action.kind);
+    o["action"] = actionName ? actionName : "key";
+
+    switch (page[i].action.kind) {
+      case ActionKind::Key:
+        o["key"] = keyNameFor(page[i].action.p.keyPtr); break;
+      case ActionKind::MediaKey:
+        o["media"] = mediaNameFor(page[i].action.p.mediaPtr); break;
+      case ActionKind::MouseClick:
+        o["button"] = mouseBtnNameFor(page[i].action.p.mouseBtn); break;
+      case ActionKind::WifiRequest:
+        o["url"] = (const char*)page[i].action.p.urlPart; break;
+      default: break;  // toggle_*/nav_* take no params
+    }
+  }
+}
+
+void pagesConfigSerialize(String& out) {
+  JsonDocument doc;
+  doc["version"] = 1;
+  JsonObject pages = doc["pages"].to<JsonObject>();
+  serializePage(pages["mouse" ].to<JsonArray>(), mouseBindingsRt);
+  serializePage(pages["media" ].to<JsonArray>(), mediaBindingsRt);
+  serializePage(pages["remote"].to<JsonArray>(), remoteBindingsRt);
+  out = "";
+  serializeJson(doc, out);
+}
+
+bool pagesConfigResetToDefaults(String& errMsg) {
+  errMsg = "";
+  if (!writeDefaultsToFs()) {
+    errMsg = "could not write defaults to FS";
+    return false;
+  }
+  PagesParse tmp;
+  String em, ea;
+  if (!parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
+                     tmp, em, ea)) {
+    errMsg = String("defaults rejected own parser: ") + em;
+    return false;
+  }
+  commit(tmp);
+  bindingsRev++;
+  Serial.printf("[PAGECFG] reset to defaults, rev=%u\n",
+                (unsigned)bindingsRev);
   return true;
 }

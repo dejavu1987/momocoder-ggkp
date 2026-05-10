@@ -37,4 +37,12 @@ extern Binding mouseBindingsRt[9];
 extern Binding mediaBindingsRt[9];
 extern Binding remoteBindingsRt[9];
 
+// Render the current runtime binding arrays to a canonical pages.json
+// string (round-trips through pagesConfigApply).
+void pagesConfigSerialize(String& out);
+
+// Restore /pages.json to the compiled-in defaults and hot-reload.
+// Returns false if the FS write or parse fails (very unusual).
+bool pagesConfigResetToDefaults(String& errMsg);
+
 #endif // PAGESCONFIG_H
