@@ -46,6 +46,17 @@ static unsigned long idleTimeoutMs(ConnState s) {
   return (s == ConnState::Connected) ? IDLE_SLEEP_CONNECTED_MS
                                      : IDLE_SLEEP_DISCONNECTED_MS;
 }
+
+// Returns true while any network-active mode is running, so OLED idle and
+// deep-sleep timers are suppressed. Failed is deliberately excluded — once
+// the editor has failed the device is idle and normal timeouts resume.
+static bool anyModeActive() {
+  return wifiSetupIsActive() ||
+         editorPageGetPhase() == EditorPhase::Running ||
+         editorPageGetPhase() == EditorPhase::Starting ||
+         editorPageGetPhase() == EditorPhase::Stopping;
+}
+
 constexpr unsigned long DISCONNECT_TIMEOUT_MS = 1000;
 constexpr unsigned long DEEP_SLEEP_HOLD_MS = 2000;
 constexpr unsigned long SCROLL_PAUSE_MS = 50;
@@ -231,6 +242,8 @@ struct DisplayState {
   uint16_t setupPickerPage;  // valid only in PickingSsid
   int8_t   setupHighlight;   // valid only in PickingSsid
   uint8_t  setupShowQr;      // QR overlay toggle in WaitingForClient/Submit
+  uint8_t  editorPhase;      // (uint8_t)EditorPhase
+  uint16_t bindingsRevision; // bumped on every pagesConfigApply/Reset
 
   bool operator!=(const DisplayState &o) const {
     return conn != o.conn || page != o.page || scroll != o.scroll ||
@@ -247,7 +260,9 @@ struct DisplayState {
            setupState     != o.setupState     ||
            setupPickerPage!= o.setupPickerPage||
            setupHighlight != o.setupHighlight ||
-           setupShowQr    != o.setupShowQr;
+           setupShowQr    != o.setupShowQr    ||
+           editorPhase    != o.editorPhase    ||
+           bindingsRevision != o.bindingsRevision;
   }
 };
 
@@ -322,7 +337,8 @@ void printPage() {
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
-                              0xFF, 0xFFFF, -2, 0xFF};
+                              0xFF, 0xFFFF, -2, 0xFF,
+                              0xFF, 0xFFFF};
   WifiPageDigest wd = wifiPageGetDigest();
   BlePageDigest  bd = blePageGetDigest();
   WifiSetupDigest sd = wifiSetupGetDigest();
@@ -334,7 +350,9 @@ void printPage() {
                       bd.pageIdx, bd.highlightSlot,
                       bd.activeIdx, bd.count,
                       sd.state, sd.pickerPage, sd.highlight,
-                      sd.showQr};
+                      sd.showQr,
+                      (uint8_t)editorPageGetPhase(),
+                      pagesConfigBindingsRevision()};
   if (now != last) {
     last = now;
     if (wifiSetupIsActive()) {
@@ -423,7 +441,7 @@ void loop(void) {
   updateLed(connState);
 
   if (!oledAsleep && connState != ConnState::Booting &&
-      !wifiSetupIsActive() &&
+      !anyModeActive() &&
       millis() - lastButtonPressTime >= OLED_IDLE_MS) {
     Serial.print("[AUTO] OLED power save (idle ");
     Serial.print(OLED_IDLE_MS);
@@ -432,7 +450,7 @@ void loop(void) {
     oledAsleep = true;
   }
 
-  if (connState != ConnState::Booting && !wifiSetupIsActive() &&
+  if (connState != ConnState::Booting && !anyModeActive() &&
       millis() - lastButtonPressTime >= idleTimeoutMs(connState)) {
     Serial.print("[AUTO] Deep sleep (idle ");
     Serial.print(idleTimeoutMs(connState));
