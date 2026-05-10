@@ -30,6 +30,7 @@ BLECombo bleCombo("MomoCoderGGKP");
 #include "Pages.h"
 #include "PagesConfig.h"
 #include "Settings.h"
+#include "TypeStringPicker.h"
 #include "WifiConfigs.h"
 #include "WifiPage.h"
 #include "WifiSetup.h"
@@ -258,6 +259,13 @@ struct DisplayState {
   uint8_t  editorPhase;      // (uint8_t)EditorPhase
   uint16_t bindingsRevision; // bumped on every pagesConfigApply/Reset
   uint8_t  banner;           // 1 while the page-name banner is visible
+  // Picker overlay (TypeStringPicker). When active, the icon grid is
+  // replaced with the picker view; selection / page changes invalidate
+  // the cache.
+  bool     pickerActive;
+  uint16_t pickerPageIdx;
+  int8_t   pickerHighlightSlot;
+  uint16_t pickerCount;
 
   bool operator!=(const DisplayState &o) const {
     return conn != o.conn || page != o.page || scroll != o.scroll ||
@@ -277,7 +285,11 @@ struct DisplayState {
            setupShowQr    != o.setupShowQr    ||
            editorPhase    != o.editorPhase    ||
            bindingsRevision != o.bindingsRevision ||
-           banner         != o.banner;
+           banner         != o.banner         ||
+           pickerActive        != o.pickerActive        ||
+           pickerPageIdx       != o.pickerPageIdx       ||
+           pickerHighlightSlot != o.pickerHighlightSlot ||
+           pickerCount         != o.pickerCount;
   }
 };
 
@@ -338,6 +350,12 @@ void renderStatusScreen(ConnState s) {
 }
 
 void renderPage(const DisplayState &s) {
+  // TypeStringPicker overlays any page when active — the icon grid is
+  // replaced with the list-picker view.
+  if (typeStringPickerActive()) {
+    typeStringPickerRender();
+    return;
+  }
   // Transient page-name banner takes precedence on user pages — system
   // pages have stable identities (Editor/Wifi/BLE/Settings) and don't
   // need the visual reminder.
@@ -416,10 +434,12 @@ void printPage() {
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFF, 0xFFFF, -2, 0xFF,
-                              0xFF, 0xFFFF, 0xFF};
+                              0xFF, 0xFFFF, 0xFF,
+                              false, 0xFFFF, -2, 0xFFFF};
   WifiPageDigest wd = wifiPageGetDigest();
   BlePageDigest  bd = blePageGetDigest();
   WifiSetupDigest sd = wifiSetupGetDigest();
+  TypeStringPickerDigest pd = typeStringPickerGetDigest();
   DisplayState now = {connState, currentPage,
                       scrollEnabled, dragEnabled,
                       mouseSensitivity, mouseMoveDelay,
@@ -431,7 +451,8 @@ void printPage() {
                       sd.showQr,
                       (uint8_t)editorPageGetPhase(),
                       pagesConfigBindingsRevision(),
-                      (uint8_t)pageBannerActive()};
+                      (uint8_t)pageBannerActive(),
+                      pd.active, pd.pageIdx, pd.highlightSlot, pd.count};
   if (now != last) {
     last = now;
     if (wifiSetupIsActive()) {
