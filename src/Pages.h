@@ -46,6 +46,8 @@ struct Action {
     int8_t                delta;
     char                  urlPart[16];   // inline storage; max 15 chars + NUL
     uint8_t               slot;     // ListPickerSlot row 0..3
+    // 640 B inline (8 x 80 B). Stays inline like urlPart[16] above so
+    // PagesConfig hot-reload stays alloc-free.
     struct {
       uint8_t           count;
       TypeStringEntry   entries[TYPE_STRING_MAX_ENTRIES];
