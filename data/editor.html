@@ -639,7 +639,7 @@
 <div class="form" id="form" style="display:none">
   <div><span class="text-ink-faint">Slot · </span><span id="sel-label">—</span></div>
   <label id="f-display-row">Display
-    <div class="iconlabel-toggle" id="f-display-toggle">
+    <div class="iconlabel-toggle" id="f-display-toggle" role="group" aria-label="Display mode">
       <button type="button" class="seg" data-mode="icon">Icon</button>
       <button type="button" class="seg" data-mode="label">Label</button>
     </div>
@@ -1049,12 +1049,17 @@ function renderForm() {
     mode = 'icon';
     delete b.label;
     labelInp.value = '';
+    b.icon = iconSel.value;
     applyMode();
     renderGrid();
   };
   segLabel.onclick = () => {
     mode = 'label';
     delete b.icon;
+    if (!b.label || b.label.length === 0) {
+      b.label = '?';
+      labelInp.value = '?';
+    }
     applyMode();
     renderGrid();
   };
