@@ -454,6 +454,13 @@ struct PagesParse {
   uint8_t  count;  // 1..MAX_USER_PAGES
 };
 
+// Scratch buffer for parseAllToTmp(). One PagesParse is ~46 KB after
+// the type_string action added 640 B of inline entry storage to every
+// Binding's union — too large for the loopTask stack (8 KB default).
+// Single-threaded parser (called from setup() and editor PUT/POST
+// handlers on the same loop), so sharing a static is safe.
+static PagesParse parseScratch;
+
 // Parse a 9-element slot array into a Binding[9]. errAt suffix path matches
 // the v2 schema: "user_pages[N].slots[M].<field>".
 static bool parseSlotArray(JsonArrayConst arr, Binding* out,
@@ -677,7 +684,7 @@ static bool loadFromFs() {
   }
   String body = f.readString();
   f.close();
-  PagesParse tmp;
+  PagesParse& tmp = parseScratch;
   String em, ea;
   bool ok = parseAllToTmp(body.c_str(), body.length(), tmp, em, ea);
   if (ok) {
@@ -693,7 +700,7 @@ void pagesConfigBegin() {
   // after any catastrophic FS corruption — we'll just rewrite defaults.
   if (!LittleFS.begin(true)) {
     Serial.println("[PAGECFG] LittleFS mount failed — using compiled defaults");
-    PagesParse tmp;
+    PagesParse& tmp = parseScratch;
     String em, ea;
     if (parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
                       tmp, em, ea)) {
@@ -710,7 +717,7 @@ void pagesConfigBegin() {
   // (corrupt / version mismatch / unknown symbol). Either way, rewrite
   // the defaults so the user can read them, and use the in-RAM copy.
   writeDefaultsToFs();
-  PagesParse tmp;
+  PagesParse& tmp = parseScratch;
   String em, ea;
   if (!parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
                      tmp, em, ea)) {
@@ -727,7 +734,7 @@ bool pagesConfigApply(const char* json, size_t len,
     errMsg = "body size out of range";
     return false;
   }
-  PagesParse tmp;
+  PagesParse& tmp = parseScratch;
   if (!parseAllToTmp(json, len, tmp, errMsg, errAt)) return false;
 
   // Persist the user's exact bytes before committing the parsed runtime
@@ -838,7 +845,7 @@ bool pagesConfigResetToDefaults(String& errMsg) {
     errMsg = "could not write defaults to FS";
     return false;
   }
-  PagesParse tmp;
+  PagesParse& tmp = parseScratch;
   String em, ea;
   if (!parseAllToTmp(DEFAULT_PAGES_JSON, strlen_P(DEFAULT_PAGES_JSON),
                      tmp, em, ea)) {
