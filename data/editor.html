@@ -668,11 +668,11 @@ function showBanner(kind, text) {
 }
 
 function normaliseModel(m) {
-  if (m && Array.isArray(m.user_pages)) return m;
+  if (m && Array.isArray(m.user_pages)) { m.version = 3; return m; }
   if (m && m.pages) {
     const keys = ['mouse','media','remote'];
     return {
-      version: 2,
+      version: 3,
       user_pages: keys.map((k, i) => ({
         name: V1_DEFAULT_NAMES[i],
         mouse_enabled: i === 0,
@@ -680,7 +680,7 @@ function normaliseModel(m) {
       })),
     };
   }
-  return { version: 2, user_pages: [] };
+  return { version: 3, user_pages: [] };
 }
 
 function clampCurrentPage() {
@@ -992,7 +992,6 @@ async function load() {
       fetch('/api/pages').then(r => r.json()),
     ]);
     symbols = s; model = normaliseModel(p);
-    model.version = 3;
     currentPage = 0; currentSlot = 0; renamingTab = -1;
     render();
   } catch (e) {
@@ -1037,7 +1036,6 @@ el('import').onchange = e => {
         throw new Error('not a pages.json');
       }
       model = normaliseModel(parsed);
-      model.version = 3;
       currentPage = 0; currentSlot = 0; renamingTab = -1;
       render();
       showBanner('toast', 'Imported (click Save to persist)');
