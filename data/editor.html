@@ -394,6 +394,28 @@
     border-color: var(--signal);
     box-shadow: 0 0 0 1px var(--signal);
   }
+  .form-mods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+  }
+  .form-mods label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    border: 0;
+    font-family: 'Mona Sans', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .form-mods input[type=checkbox] {
+    cursor: pointer;
+  }
 
   /* ─── Action bar ───────────────────────────────────────────── */
   .actions {
@@ -510,6 +532,9 @@
   </label>
   <label id="f-key-row" style="display:none">Key
     <select id="f-key"></select>
+  </label>
+  <label id="f-mods-row" style="display:none">Modifiers
+    <div id="f-mods" class="form-mods"></div>
   </label>
   <label id="f-media-row" style="display:none">Media
     <select id="f-media"></select>
@@ -876,13 +901,13 @@ function renderForm() {
   });
   actSel.onchange = () => {
     b.action = actSel.value;
-    delete b.key; delete b.media; delete b.button; delete b.url;
+    delete b.key; delete b.mods; delete b.media; delete b.button; delete b.url;
     renderForm();
     renderGrid();
   };
 
   const param = PARAM_FIELD[b.action];
-  ['f-key-row','f-media-row','f-button-row','f-url-row'].forEach(id =>
+  ['f-key-row','f-mods-row','f-media-row','f-button-row','f-url-row'].forEach(id =>
     el(id).style.display = 'none'
   );
   if (param === 'key') {
@@ -896,6 +921,31 @@ function renderForm() {
     });
     if (!b.key) b.key = symbols.keys[0];
     sel.onchange = () => { b.key = sel.value; };
+
+    // Modifiers — only for 'key' action
+    el('f-mods-row').style.display = 'flex';
+    const modsContainer = el('f-mods');
+    modsContainer.innerHTML = '';
+    const currentMods = Array.isArray(b.mods) ? b.mods : [];
+    (symbols.mods || []).forEach(modName => {
+      const lbl = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = currentMods.includes(modName);
+      cb.onchange = () => {
+        const set = new Set(Array.isArray(b.mods) ? b.mods : []);
+        if (cb.checked) set.add(modName); else set.delete(modName);
+        const arr = [...set];
+        if (arr.length === 0) {
+          delete b.mods;
+        } else {
+          b.mods = arr;
+        }
+      };
+      lbl.appendChild(cb);
+      lbl.appendChild(document.createTextNode(' ' + modName));
+      modsContainer.appendChild(lbl);
+    });
   } else if (param === 'media') {
     el('f-media-row').style.display = 'flex';
     const sel = el('f-media'); sel.innerHTML = '';
@@ -942,7 +992,7 @@ async function load() {
       fetch('/api/pages').then(r => r.json()),
     ]);
     symbols = s; model = normaliseModel(p);
-    model.version = 2;
+    model.version = 3;
     currentPage = 0; currentSlot = 0; renamingTab = -1;
     render();
   } catch (e) {
@@ -987,7 +1037,7 @@ el('import').onchange = e => {
         throw new Error('not a pages.json');
       }
       model = normaliseModel(parsed);
-      model.version = 2;
+      model.version = 3;
       currentPage = 0; currentSlot = 0; renamingTab = -1;
       render();
       showBanner('toast', 'Imported (click Save to persist)');
