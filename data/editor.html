@@ -1,93 +1,507 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GGKP Pages Editor</title>
+<meta name="color-scheme" content="dark">
+<title>GGKP / pages editor</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;500;600;700&family=Mona+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          background:    'oklch(0.140 0.005 25)',
+          surface:       'oklch(0.180 0.006 25)',
+          'surface-raised': 'oklch(0.220 0.008 25)',
+          rule:          'oklch(0.300 0.010 25)',
+          ink:           'oklch(0.950 0.005 25)',
+          'ink-dim':     'oklch(0.680 0.010 25)',
+          'ink-faint':   'oklch(0.500 0.012 25)',
+          signal:        'oklch(0.620 0.220 28)',
+          'signal-dim':  'oklch(0.450 0.180 28)',
+          caution:       'oklch(0.720 0.160 75)',
+        },
+        fontFamily: {
+          display: ['Antonio', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          body:    ['Mona Sans', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+          mono:    ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        },
+        letterSpacing: {
+          stamp: '0.12em',
+        },
+      },
+    },
+  };
+</script>
+
 <style>
-:root { --bg:#fafafa; --fg:#222; --muted:#666; --accent:#007aff;
-        --border:#d0d0d0; --bad:#c0392b; --good:#27ae60; }
-*{box-sizing:border-box}
-body{font-family:-apple-system,system-ui,sans-serif;margin:0;
-     background:var(--bg);color:var(--fg);padding:1em;max-width:540px;
-     margin:0 auto}
-h1{font-size:1.1em;margin:.2em 0 .8em;display:flex;
-   justify-content:space-between;align-items:center}
-button{padding:.5em 1em;font-size:1em;border:1px solid var(--border);
-       background:#fff;border-radius:.4em;cursor:pointer}
-button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
-button.danger{background:var(--bad);color:#fff;border-color:var(--bad)}
-.tabs{display:flex;gap:.4em;margin-bottom:.6em;align-items:stretch;
-      flex-wrap:wrap}
-.tab-add{flex:0 0 auto;padding:.5em .9em;font-size:1em;border:1px dashed var(--border);
-         border-radius:.4em;background:#fff;color:var(--muted);cursor:pointer}
-.tab-add:disabled{opacity:.4;cursor:default}
-.tab{flex:1;display:flex;align-items:center;border:1px solid var(--border);
-     border-radius:.4em;background:#fff;overflow:hidden;min-width:0}
-.tab.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.tab-label{flex:1;padding:.5em .6em;font-size:1em;cursor:pointer;
-           white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.tab.active .tab-label{background:var(--accent);color:#fff}
-.tab-rename{flex:1;padding:.4em .5em;font-size:1em;border:none;outline:none;
-            background:#fff;color:var(--fg);min-width:0;width:100%}
-.tab-controls{display:flex;align-items:center;border-left:1px solid var(--border)}
-.tab.active .tab-controls{border-left-color:rgba(255,255,255,.3)}
-.tab-btn{padding:.3em .45em;font-size:.85em;border:none;background:transparent;
-         cursor:pointer;color:var(--muted);border-radius:0}
-.tab.active .tab-btn{color:#fff}
-.tab-btn:hover:not(:disabled){background:rgba(0,0,0,.06)}
-.tab.active .tab-btn:hover:not(:disabled){background:rgba(255,255,255,.18)}
-.tab-btn:disabled{opacity:.3;cursor:default}
-.page-options{display:flex;align-items:center;gap:.5em;margin:.4em 0 .8em;
-              font-size:.9em;color:var(--fg)}
-.page-options input[type=checkbox]{width:1.1em;height:1.1em}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4em;
-      margin:.6em 0}
-.cell{aspect-ratio:1/1;border:1px solid var(--border);border-radius:.4em;
-      background:#fff;display:flex;flex-direction:column;align-items:center;
-      justify-content:center;cursor:pointer;position:relative;font-size:.7em;
-      color:var(--muted);padding:.2em}
-.cell.active{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
-.cell svg{width:60%;height:60%}
-.cell .label{position:absolute;top:.2em;left:.3em;font-weight:bold;
-             color:var(--fg)}
-.form{padding:.8em;border:1px solid var(--border);border-radius:.4em;
-      background:#fff}
-.form label{display:block;margin:.5em 0;font-size:.9em}
-.form select,.form input[type=text]{width:100%;padding:.5em;font-size:1em;
-                                     border:1px solid var(--border);
-                                     border-radius:.3em}
-.actions{display:flex;gap:.5em;margin-top:.8em;flex-wrap:wrap}
-.actions button{flex:1;min-width:6em}
-.banner{padding:.6em;border-radius:.4em;margin:.6em 0;display:none}
-.banner.error{background:#fee;color:var(--bad);border:1px solid var(--bad);
-              display:block}
-.banner.toast{background:#e8f7ee;color:var(--good);border:1px solid var(--good);
-              display:block}
-input[type=file]{display:none}
-.dlg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;
-     align-items:center;justify-content:center}
-.dlg.open{display:flex}
-.dlg-inner{background:#fff;padding:1em;border-radius:.6em;max-width:90%}
+  /*
+   * GGKP industrial editor — see .impeccable.md in repo root for the
+   * full design system. Dark only. One signal color (red). Hairlines over
+   * fills. Antonio for stamped labels, Mona Sans for body.
+   *
+   * NOTE: This block uses plain CSS (no Tailwind @apply) because the Play
+   * CDN compiles named-class @apply directives unreliably when custom
+   * colors / opacity modifiers are involved — one bad token silently kills
+   * the whole block. Tailwind utility classes on elements still work via
+   * the CDN; this block only defines the legacy class hooks the JS toggles.
+   */
+  :root {
+    --bg:            oklch(0.140 0.005 25);
+    --surface:       oklch(0.180 0.006 25);
+    --surface-raised:oklch(0.220 0.008 25);
+    --rule:          oklch(0.300 0.010 25);
+    --ink:           oklch(0.950 0.005 25);
+    --ink-dim:       oklch(0.680 0.010 25);
+    --ink-faint:     oklch(0.500 0.012 25);
+    --signal:        oklch(0.620 0.220 28);
+    --signal-dim:    oklch(0.450 0.180 28);
+    --caution:       oklch(0.720 0.160 75);
+    --caution-soft:  oklch(0.720 0.160 75 / 0.10);
+    --signal-soft:   oklch(0.620 0.220 28 / 0.10);
+    --rule-soft:     oklch(0.300 0.010 25 / 0.40);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: 'Mona Sans', ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "ss02";
+  }
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    pointer-events: none; z-index: 0;
+    background:
+      repeating-linear-gradient(90deg,
+        transparent 0, transparent 2px,
+        oklch(1 0 0 / 0.008) 2px, oklch(1 0 0 / 0.008) 3px),
+      radial-gradient(ellipse at 50% 0%,
+        oklch(0.220 0.012 25 / 0.5) 0%, transparent 60%);
+  }
+  body > * { position: relative; z-index: 1; }
+  button { -webkit-tap-highlight-color: transparent; cursor: pointer; }
+  select, input, textarea { color-scheme: dark; }
+
+  /* Stamped uppercase micro-label, tracked. Reusable utility. */
+  .label-stamp {
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+    line-height: 1.2;
+  }
+
+  /* ─── Buttons ──────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    transition: background-color 120ms, border-color 120ms, color 120ms;
+    border-radius: 0;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--surface-raised);
+    border-color: var(--ink-faint);
+  }
+  .btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1px var(--signal);
+  }
+  .btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--signal);
+    border-color: var(--signal);
+    color: var(--ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--signal-dim);
+    border-color: var(--signal-dim);
+  }
+  .btn-danger {
+    background: transparent;
+    border-color: oklch(0.720 0.160 75 / 0.4);
+    color: var(--caution);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: var(--caution-soft);
+    border-color: oklch(0.720 0.160 75 / 0.6);
+  }
+
+  /* ─── Banner / toast (JS toggles `error` / `toast`) ────────── */
+  .banner {
+    display: none;
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid;
+    font-size: 0.875rem;
+    line-height: 1.4;
+  }
+  .banner.error {
+    display: block;
+    background: oklch(0.720 0.160 75 / 0.06);
+    border-color: oklch(0.720 0.160 75 / 0.5);
+    color: var(--ink);
+  }
+  .banner.toast {
+    display: block;
+    background: oklch(0.620 0.220 28 / 0.08);
+    border-color: oklch(0.620 0.220 28 / 0.5);
+    color: var(--ink);
+  }
+
+  /* ─── Tabs (dynamic — JS sets `tab` and `tab.active`) ──────── */
+  .tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin-top: 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--rule);
+    min-height: 2.5rem;
+    /* Definite width is required for flex-wrap to engage. Without it,
+       the container sizes to the sum of its children (single-row, can
+       overflow the viewport). */
+    width: 100%;
+  }
+  .tab {
+    display: flex;
+    /* Inactive tabs: size to content (label width). max-content basis
+       ensures the flex-wrap algorithm sees the real intrinsic width and
+       wraps tabs to a new row instead of clipping them. */
+    flex: 0 0 max-content;
+    align-items: stretch;
+    background: var(--surface);
+    color: var(--ink);
+  }
+  /* Active tab: grow to fill remaining space so label + controls fit.
+     overflow:hidden lives here only — clips the label if extremely long. */
+  .tab.active {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    background: var(--surface-raised);
+  }
+  .tab-label {
+    padding: 0.5rem 0.75rem;
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-dim);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 120ms;
+  }
+  /* Only the active tab's label needs to flex + truncate (inactive
+     tabs are sized to content, so the label just sits at full width). */
+  .tab.active .tab-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tab-label:hover { color: var(--ink); }
+  .tab.active .tab-label { color: var(--signal); }
+  .tab-rename {
+    flex: 1;
+    min-width: 0;
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink);
+  }
+  .tab-controls {
+    display: flex;
+    align-items: center;
+    border-left: 1px solid var(--rule);
+  }
+  .tab-btn {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--ink-faint);
+    background: transparent;
+    border: 0;
+    transition: color 120ms, background-color 120ms;
+  }
+  .tab-btn:hover:not(:disabled) {
+    color: var(--ink);
+    background: var(--rule-soft);
+  }
+  .tab.active .tab-btn { color: var(--ink-dim); }
+  .tab.active .tab-btn:hover:not(:disabled) { color: var(--signal); }
+  .tab-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .tab-add {
+    flex: 0 0 auto;
+    padding: 0.5rem 0.85rem;
+    background: var(--surface);
+    border: 0;
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--ink-faint);
+    transition: background-color 120ms, color 120ms;
+  }
+  .tab-add:hover:not(:disabled) {
+    color: var(--signal);
+    background: var(--surface-raised);
+  }
+  .tab-add:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  /* ─── 3×3 grid (dynamic — JS sets `cell` and `cell.active`) ─ */
+  /* Note: must override Tailwind's `.grid` utility (which sets
+     display:grid) — same effect, but we add gap, border, and
+     a 3-column template. Use !important to win the cascade. */
+  .grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    margin-top: 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--rule);
+  }
+  .cell {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    background: var(--surface);
+    color: var(--ink-dim);
+    cursor: pointer;
+    transition: background-color 120ms, color 120ms;
+  }
+  .cell:hover {
+    background: var(--surface-raised);
+    color: var(--ink);
+  }
+  .cell.active {
+    background: var(--surface-raised);
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--signal);
+  }
+  .cell .label {
+    position: absolute;
+    top: 0.35rem;
+    left: 0.5rem;
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    color: var(--ink-dim);
+  }
+  .cell.active .label { color: var(--signal); }
+  .cell svg { width: 100%; height: 100%; }
+
+  /* ─── Form (parameter editor) ──────────────────────────────── */
+  .form {
+    margin-top: 0.75rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+  }
+  .form > div:first-child {
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--rule);
+    background: var(--surface-raised);
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    color: var(--ink);
+  }
+  .form label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.6rem 0.85rem;
+    border-bottom: 1px solid var(--rule);
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--ink-faint);
+    cursor: default;
+  }
+  .form label:last-child { border-bottom: 0; }
+  .form select,
+  .form input[type=text] {
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Mona Sans', sans-serif;
+    font-size: 0.875rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    outline: none;
+    cursor: text;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+  .form select { cursor: pointer; }
+  .form select:focus,
+  .form input[type=text]:focus {
+    border-color: var(--signal);
+    box-shadow: 0 0 0 1px var(--signal);
+  }
+
+  /* ─── Action bar ───────────────────────────────────────────── */
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .actions > button {
+    flex: 1 1 7rem;
+    min-width: 7rem;
+  }
+
+  /* ─── Page options (mouse_enabled) ─────────────────────────── */
+  /* `display:none` is set by JS on initial render; JS swaps to
+     `display:flex` when a page is active. Style here only when
+     visible. */
+  .page-options {
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.85rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.875rem;
+  }
+  .page-options input[type=checkbox] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--signal);
+  }
+
+  /* ─── Dialogs (JS toggles `.open`) ─────────────────────────── */
+  .dlg {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    background: oklch(0.140 0.005 25 / 0.7);
+    padding: 1rem;
+  }
+  .dlg.open { display: flex; }
+  .dlg-inner {
+    width: 100%;
+    max-width: 28rem;
+    border: 1px solid var(--rule);
+    background: var(--surface);
+    padding: 1rem 1.1rem;
+    box-shadow: 0 18px 40px oklch(0 0 0 / 0.5);
+  }
+  .dlg-inner > p:first-child {
+    margin: 0 0 0.25rem;
+    font-family: 'Antonio', sans-serif;
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: -0.005em;
+    color: var(--ink);
+  }
+  .dlg-inner > p:nth-child(2) {
+    margin: 0 0 0.75rem;
+    font-size: 0.875rem;
+    color: var(--ink-dim);
+  }
+  .dlg-inner .actions { margin-top: 0.5rem; }
 </style>
 </head>
-<body>
-<h1>GGKP Editor <button id="reset" class="danger">Reset…</button></h1>
+<body class="font-body text-ink antialiased">
+
+<div class="mx-auto max-w-[560px] px-4 pt-6 pb-12">
+
+<header class="border-b border-rule pb-4">
+  <div class="label-stamp mb-2">Momocoder · GGKP / on-device</div>
+  <div class="flex items-end justify-between gap-3">
+    <h1 class="font-display text-2xl font-bold uppercase tracking-tight leading-none m-0">
+      Pages<span class="text-ink-faint">/</span><span class="text-ink-dim">editor</span>
+    </h1>
+    <button id="reset" class="btn btn-danger">Reset…</button>
+  </div>
+</header>
 
 <div id="banner" class="banner"></div>
 
-<div class="tabs" id="tabs"></div>
-<div class="grid" id="grid"></div>
+<section class="mt-5">
+  <div class="label-stamp">Pages</div>
+  <div class="tabs" id="tabs"></div>
+</section>
+
+<section class="mt-5">
+  <div class="flex items-baseline justify-between">
+    <div class="label-stamp">Control surface · 3×3</div>
+    <div class="label-stamp text-ink-faint">tap a cell to bind</div>
+  </div>
+  <div class="grid" id="grid"></div>
+</section>
 
 <div class="page-options" id="page-options" style="display:none">
-  <label>
+  <label class="flex items-center gap-2 cursor-pointer m-0 p-0 font-body text-sm normal-case tracking-normal text-ink">
     <input type="checkbox" id="f-mouse-enabled">
     Air mouse active on this page
   </label>
 </div>
 
 <div class="form" id="form" style="display:none">
-  <div><strong>Selected: <span id="sel-label">—</span></strong></div>
+  <div><span class="text-ink-faint">Slot · </span><span id="sel-label">—</span></div>
   <label>Icon
     <select id="f-icon"></select>
   </label>
@@ -109,48 +523,55 @@ input[type=file]{display:none}
 </div>
 
 <div class="actions">
-  <button id="save" class="primary">Save</button>
-  <button id="export">Export</button>
-  <button id="import-btn">Import…</button>
-  <input type="file" id="import" accept="application/json">
-  <button id="cloud-push">Push to cloud</button>
-  <button id="cloud-restore">Restore cloud…</button>
+  <button id="save" class="btn btn-primary">Save</button>
+  <button id="export" class="btn">Export</button>
+  <button id="import-btn" class="btn">Import…</button>
+  <input type="file" id="import" accept="application/json" class="hidden">
+  <button id="cloud-push" class="btn">Cloud push</button>
+  <button id="cloud-restore" class="btn">Cloud restore…</button>
 </div>
+
+<footer class="mt-10 border-t border-rule pt-4 flex flex-wrap gap-x-5 gap-y-1 label-stamp">
+  <span>LAN · http://ggkp.local</span>
+  <span>RAM · single tick</span>
+  <span>NVS · pages.json</span>
+</footer>
 
 <div class="dlg" id="confirm">
   <div class="dlg-inner">
-    <p><strong>Reset all bindings to defaults?</strong></p>
-    <p>This wipes any edits.</p>
+    <p>Reset all bindings to defaults?</p>
+    <p>This wipes any local edits.</p>
     <div class="actions">
-      <button id="confirm-no">Cancel</button>
-      <button id="confirm-yes" class="danger">Reset</button>
+      <button id="confirm-no" class="btn">Cancel</button>
+      <button id="confirm-yes" class="btn btn-danger">Reset</button>
     </div>
   </div>
 </div>
 
 <div class="dlg" id="page-del-confirm">
   <div class="dlg-inner">
-    <p><strong>Delete page <span id="page-del-name">?</span>?</strong></p>
-    <p>This removes 9 bindings. The change isn't persisted until you press Save.</p>
+    <p>Delete page <span id="page-del-name">?</span>?</p>
+    <p>Removes 9 bindings. Not persisted until you press Save.</p>
     <div class="actions">
-      <button id="page-del-no">Cancel</button>
-      <button id="page-del-yes" class="danger">Delete</button>
+      <button id="page-del-no" class="btn">Cancel</button>
+      <button id="page-del-yes" class="btn btn-danger">Delete</button>
     </div>
   </div>
 </div>
 
 <div class="dlg" id="cloud-confirm">
-  <div class="dlg-inner" style="min-width:18em">
-    <p><strong>Restore from cloud backup</strong></p>
-    <p style="color:var(--muted);font-size:.9em">
-      Pick a snapshot. Your current unsaved or un-pushed local edits will be overwritten.
-    </p>
-    <div id="cloud-list" style="max-height:14em;overflow:auto;
-                                margin:.4em 0">Loading…</div>
+  <div class="dlg-inner !max-w-lg">
+    <p>Restore from cloud backup</p>
+    <p>Pick a snapshot. Local unsaved or un-pushed edits will be overwritten.</p>
+    <div id="cloud-list" class="max-h-56 overflow-auto my-2 border border-rule">
+      Loading…
+    </div>
     <div class="actions">
-      <button id="cloud-confirm-no">Cancel</button>
+      <button id="cloud-confirm-no" class="btn">Cancel</button>
     </div>
   </div>
+</div>
+
 </div>
 
 <script>
@@ -188,13 +609,10 @@ const PARAM_FIELD = {
   mouse_click:   'button',
   wifi_request:  'url',
 };
-const NAME_MAX = 15;  // matches char[16] on the firmware side
-const PAGE_MAX = 8;   // matches MAX_USER_PAGES on the firmware side
+const NAME_MAX = 15;
+const PAGE_MAX = 8;
 const V1_DEFAULT_NAMES = ['Mouse','Media','Remote'];
 
-// Blank 9-slot grid for a freshly-added page. Slots 1 and 7 are wired to
-// nav so the user can leave the page on the device even before binding
-// anything; everything else is `circle_x` + key:ESC (a benign default).
 function blankSlots() {
   return [
     {icon:'circle_x',       action:'key', key:'ESC'},
@@ -211,9 +629,9 @@ function blankSlots() {
 
 let symbols = null;
 let model = null;
-let currentPage = 0;   // index into model.user_pages
+let currentPage = 0;
 let currentSlot = 0;
-let renamingTab = -1;  // -1 = no rename in progress
+let renamingTab = -1;
 
 function el(id){ return document.getElementById(id); }
 
@@ -224,9 +642,6 @@ function showBanner(kind, text) {
   if (kind === 'toast') setTimeout(() => b.className = 'banner', 2000);
 }
 
-// Some firmwares may still emit v1 over /api/pages. Coerce to v2 in JS so
-// the UI session is uniform; on save we send v2 — the server's parser
-// accepts both, so this is forward-compat insurance only.
 function normaliseModel(m) {
   if (m && Array.isArray(m.user_pages)) return m;
   if (m && m.pages) {
@@ -275,7 +690,6 @@ function buildTabs() {
         else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
       };
       tab.appendChild(inp);
-      // Defer focus until after this render frame.
       setTimeout(() => { inp.focus(); inp.select(); }, 0);
     } else {
       const lbl = document.createElement('div');
@@ -290,7 +704,6 @@ function buildTabs() {
       tab.appendChild(lbl);
     }
 
-    // Controls — only show on the active tab to keep the strip clean.
     if (i === currentPage && renamingTab !== i) {
       const ctl = document.createElement('div');
       ctl.className = 'tab-controls';
@@ -299,7 +712,7 @@ function buildTabs() {
       renameBtn.type = 'button';
       renameBtn.className = 'tab-btn';
       renameBtn.title = 'Rename';
-      renameBtn.textContent = '✎';  // pencil
+      renameBtn.textContent = '✎';
       renameBtn.onclick = (e) => {
         e.stopPropagation();
         renamingTab = i; render();
@@ -342,7 +755,7 @@ function buildTabs() {
       delBtn.type = 'button';
       delBtn.className = 'tab-btn';
       delBtn.title = 'Delete page';
-      delBtn.textContent = '🗑';
+      delBtn.textContent = '×';
       delBtn.disabled = (model.user_pages.length <= 1);
       delBtn.onclick = (e) => {
         e.stopPropagation();
@@ -359,12 +772,10 @@ function buildTabs() {
     t.appendChild(tab);
   });
 
-  // + Add page button — disabled at capacity. Lives at the end of the
-  // strip; wraps to a new row if the strip overflows.
   const add = document.createElement('button');
   add.type = 'button';
   add.className = 'tab-add';
-  add.textContent = '+ Add page';
+  add.textContent = '+ Add';
   add.disabled = (model.user_pages.length >= PAGE_MAX);
   add.title = add.disabled
     ? `Maximum ${PAGE_MAX} pages`
@@ -406,17 +817,19 @@ function renderGrid() {
     const b = page[i];
     if (b && ICONS[b.icon]) {
       const wrap = document.createElement('div');
-      wrap.style.width = '100%';
-      wrap.style.height = '70%';
-      wrap.style.display = 'flex';
-      wrap.style.alignItems = 'center';
-      wrap.style.justifyContent = 'center';
+      wrap.style.cssText = 'width:60%;height:55%;display:flex;' +
+                           'align-items:center;justify-content:center;' +
+                           'margin-top:.4rem';
       wrap.innerHTML = ICONS[b.icon];
       cell.appendChild(wrap);
     }
     if (b) {
       const sub = document.createElement('div');
-      sub.style.fontSize = '.65em';
+      sub.style.cssText = 'font-family:Antonio,sans-serif;' +
+                          'font-size:.6rem;text-transform:uppercase;' +
+                          'letter-spacing:.08em;line-height:1;' +
+                          'margin-top:.15rem;' +
+                          'color:oklch(0.500 0.012 25)';
       sub.textContent = b.action;
       cell.appendChild(sub);
     }
@@ -463,8 +876,6 @@ function renderForm() {
   });
   actSel.onchange = () => {
     b.action = actSel.value;
-    // Clear all param fields so any auto-default the previous render
-    // wrote (e.g. b.key = symbols.keys[0]) doesn't leak across actions.
     delete b.key; delete b.media; delete b.button; delete b.url;
     renderForm();
     renderGrid();
@@ -475,7 +886,7 @@ function renderForm() {
     el(id).style.display = 'none'
   );
   if (param === 'key') {
-    el('f-key-row').style.display = 'block';
+    el('f-key-row').style.display = 'flex';
     const sel = el('f-key'); sel.innerHTML = '';
     symbols.keys.forEach(k => {
       const o = document.createElement('option');
@@ -486,7 +897,7 @@ function renderForm() {
     if (!b.key) b.key = symbols.keys[0];
     sel.onchange = () => { b.key = sel.value; };
   } else if (param === 'media') {
-    el('f-media-row').style.display = 'block';
+    el('f-media-row').style.display = 'flex';
     const sel = el('f-media'); sel.innerHTML = '';
     symbols.media.forEach(k => {
       const o = document.createElement('option');
@@ -497,7 +908,7 @@ function renderForm() {
     if (!b.media) b.media = symbols.media[0];
     sel.onchange = () => { b.media = sel.value; };
   } else if (param === 'button') {
-    el('f-button-row').style.display = 'block';
+    el('f-button-row').style.display = 'flex';
     const sel = el('f-button'); sel.innerHTML = '';
     symbols.mouse_buttons.forEach(k => {
       const o = document.createElement('option');
@@ -508,7 +919,7 @@ function renderForm() {
     if (!b.button) b.button = symbols.mouse_buttons[0];
     sel.onchange = () => { b.button = sel.value; };
   } else if (param === 'url') {
-    el('f-url-row').style.display = 'block';
+    el('f-url-row').style.display = 'flex';
     const inp = el('f-url');
     inp.value = b.url || '';
     inp.oninput = () => { b.url = inp.value; };
@@ -531,7 +942,7 @@ async function load() {
       fetch('/api/pages').then(r => r.json()),
     ]);
     symbols = s; model = normaliseModel(p);
-    model.version = 2;  // ensure save sends v2 even if firmware emitted v1
+    model.version = 2;
     currentPage = 0; currentSlot = 0; renamingTab = -1;
     render();
   } catch (e) {
@@ -641,28 +1052,42 @@ function formatTs(ms) {
 async function populateCloudList() {
   const box = el('cloud-list');
   box.textContent = 'Loading…';
+  box.style.padding = '.6em .8em';
+  box.style.color = 'oklch(0.680 0.010 25)';
   try {
     const r = await fetch('/api/cloud/list');
     if (r.status === 502) {
-      box.innerHTML = '<em>Cloud unreachable — try again later.</em>';
+      box.innerHTML = '<em style="color:oklch(0.500 0.012 25)">Cloud unreachable — try again later.</em>';
       return;
     }
     const j = await r.json();
     const snapshots = (j && j.snapshots) || [];
     if (!snapshots.length) {
-      box.innerHTML = '<em>No cloud backups yet — Push first.</em>';
+      box.innerHTML = '<em style="color:oklch(0.500 0.012 25)">No cloud backups yet — Push first.</em>';
       return;
     }
     box.innerHTML = '';
+    box.style.padding = '0';
     snapshots.forEach(s => {
       const row = document.createElement('div');
-      row.style.cssText = 'display:flex;align-items:center;gap:.5em;' +
-                          'padding:.4em 0;border-top:1px solid var(--border)';
+      row.style.cssText = 'display:flex;align-items:center;gap:.6em;' +
+                          'padding:.5em .75em;' +
+                          'border-top:1px solid oklch(0.300 0.010 25)';
       const lbl = document.createElement('div');
-      lbl.style.flex = '1';
-      lbl.textContent = formatTs(s.ts) + (s.idx === 0 ? ' (latest)' : '');
+      lbl.style.cssText = 'flex:1;font-size:.8125rem;' +
+                          'color:oklch(0.950 0.005 25);' +
+                          'font-variant-numeric:tabular-nums';
+      const isLatest = s.idx === 0;
+      lbl.innerHTML = formatTs(s.ts) +
+        (isLatest
+          ? ' <span style="color:oklch(0.620 0.220 28);font-family:Antonio;' +
+            'text-transform:uppercase;letter-spacing:.12em;font-size:.6875rem;' +
+            'margin-left:.4em">latest</span>'
+          : '');
       const btn = document.createElement('button');
-      btn.className = 'danger';
+      btn.className = 'btn btn-danger';
+      btn.style.flex = '0 0 auto';
+      btn.style.minWidth = '0';
       btn.textContent = 'Restore';
       btn.onclick = () => restoreAt(s.idx, formatTs(s.ts));
       row.appendChild(lbl);
@@ -670,7 +1095,7 @@ async function populateCloudList() {
       box.appendChild(row);
     });
   } catch (e) {
-    box.innerHTML = `<em>Failed to load: ${e}</em>`;
+    box.innerHTML = `<em style="color:oklch(0.500 0.012 25)">Failed to load: ${e}</em>`;
   }
 }
 
