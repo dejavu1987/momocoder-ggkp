@@ -417,6 +417,54 @@
     cursor: pointer;
   }
 
+  /* ─── Icon / Label segmented toggle ────────────────────────── */
+  .iconlabel-toggle {
+    display: inline-flex;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    align-self: flex-start;
+  }
+  .iconlabel-toggle .seg {
+    padding: 0.3rem 0.75rem;
+    background: transparent;
+    border: 0;
+    font-family: 'Antonio', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--ink-faint);
+    cursor: pointer;
+    transition: background-color 120ms, color 120ms;
+  }
+  .iconlabel-toggle .seg + .seg {
+    border-left: 1px solid var(--rule);
+  }
+  .iconlabel-toggle .seg:hover {
+    color: var(--ink);
+  }
+  .iconlabel-toggle .seg[aria-pressed="true"] {
+    background: var(--surface-raised);
+    color: var(--signal);
+  }
+
+  /* Cell text label (overrides icon when set) */
+  .cell .cell-label {
+    width: 60%;
+    height: 55%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.4rem;
+    font-family: 'Antonio', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    color: var(--ink);
+  }
+
   /* ─── type_string entries list ─────────────────────────────── */
   .form-entries {
     display: flex;
@@ -590,8 +638,13 @@
 
 <div class="form" id="form" style="display:none">
   <div><span class="text-ink-faint">Slot · </span><span id="sel-label">—</span></div>
-  <label>Icon
+  <label id="f-display-row">Display
+    <div class="iconlabel-toggle" id="f-display-toggle">
+      <button type="button" class="seg" data-mode="icon">Icon</button>
+      <button type="button" class="seg" data-mode="label">Label</button>
+    </div>
     <select id="f-icon"></select>
+    <input id="f-label" type="text" maxlength="3" placeholder="e.g. 1 or NO" style="display:none">
   </label>
   <label>Action
     <select id="f-action"></select>
@@ -912,7 +965,12 @@ function renderGrid() {
     lbl.textContent = SLOT_LABELS[i];
     cell.appendChild(lbl);
     const b = page[i];
-    if (b && ICONS[b.icon]) {
+    if (b && b.label && b.label.length > 0) {
+      const lbl2 = document.createElement('div');
+      lbl2.className = 'cell-label';
+      lbl2.textContent = b.label;
+      cell.appendChild(lbl2);
+    } else if (b && ICONS[b.icon]) {
       const wrap = document.createElement('div');
       wrap.style.cssText = 'width:60%;height:55%;display:flex;' +
                            'align-items:center;justify-content:center;' +
@@ -954,6 +1012,11 @@ function renderForm() {
   const b = slots[currentSlot];
 
   const iconSel = el('f-icon');
+  const labelInp = el('f-label');
+  const displayRow = el('f-display-row');
+  const segIcon = displayRow.querySelector('[data-mode="icon"]');
+  const segLabel = displayRow.querySelector('[data-mode="label"]');
+
   iconSel.innerHTML = '';
   symbols.icons.forEach(ic => {
     const o = document.createElement('option');
@@ -962,6 +1025,39 @@ function renderForm() {
     iconSel.appendChild(o);
   });
   iconSel.onchange = () => { b.icon = iconSel.value; renderGrid(); };
+
+  labelInp.value = b.label || '';
+  labelInp.oninput = () => {
+    const v = labelInp.value.slice(0, 3);
+    if (v.length === 0) {
+      delete b.label;
+    } else {
+      b.label = v;
+    }
+    renderGrid();
+  };
+
+  let mode = (b.label && b.label.length > 0) ? 'label' : 'icon';
+  const applyMode = () => {
+    segIcon.setAttribute('aria-pressed', mode === 'icon');
+    segLabel.setAttribute('aria-pressed', mode === 'label');
+    iconSel.style.display  = (mode === 'icon')  ? '' : 'none';
+    labelInp.style.display = (mode === 'label') ? '' : 'none';
+  };
+  applyMode();
+  segIcon.onclick = () => {
+    mode = 'icon';
+    delete b.label;
+    labelInp.value = '';
+    applyMode();
+    renderGrid();
+  };
+  segLabel.onclick = () => {
+    mode = 'label';
+    delete b.icon;
+    applyMode();
+    renderGrid();
+  };
 
   const actSel = el('f-action');
   actSel.innerHTML = '';
