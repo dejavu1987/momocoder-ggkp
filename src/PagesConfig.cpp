@@ -84,6 +84,38 @@ static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
         {"icon": "chevron_bottom", "action": "nav_next"},
         {"icon": "tag",            "action": "wifi_request", "url": "D"}
       ]
+    },
+    {
+      "name": "Claude",
+      "mouse_enabled": false,
+      "slots": [
+        {"icon": "circle_x",       "action": "key",         "key": "ESC"},
+        {"icon": "chevron_top",    "action": "nav_prev"},
+        {"icon": "circle_check",   "action": "key",         "key": "ENTER"},
+        {"icon": "loop",           "action": "key",         "key": "TAB", "mods": ["SHIFT"]},
+        {"icon": "tag",            "action": "type_string", "entries": [
+          {"label": "clear",   "text": "/clear\n"},
+          {"label": "compact", "text": "/compact\n"},
+          {"label": "model",   "text": "/model\n"},
+          {"label": "resume",  "text": "/resume\n"},
+          {"label": "undo",    "text": "/undo\n"},
+          {"label": "agents",  "text": "/agents\n"}
+        ]},
+        {"icon": "chevron_top",    "action": "key",         "key": "UP_ARROW"},
+        {"icon": "badge",          "action": "type_string", "entries": [
+          {"label": "yes",      "text": "yes\n"},
+          {"label": "no",       "text": "no\n"},
+          {"label": "continue", "text": "continue\n"},
+          {"label": "proceed",  "text": "proceed\n"},
+          {"label": "try diff", "text": "try a different approach\n"}
+        ]},
+        {"icon": "chevron_bottom", "action": "nav_next"},
+        {"label": "123",           "action": "type_string", "entries": [
+          {"label": "1", "text": "1"},
+          {"label": "2", "text": "2"},
+          {"label": "3", "text": "3"}
+        ]}
+      ]
     }
   ]
 })JSON";
