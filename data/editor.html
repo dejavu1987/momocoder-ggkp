@@ -417,6 +417,72 @@
     cursor: pointer;
   }
 
+  /* ─── type_string entries list ─────────────────────────────── */
+  .form-entries {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .form-entries .row {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  .form-entries .row input.label-input {
+    flex: 0 0 7rem;
+    width: 7rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Mona Sans', sans-serif;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    outline: none;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+  .form-entries .row input.text-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--rule);
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.8125rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    outline: none;
+    transition: border-color 120ms, box-shadow 120ms;
+  }
+  .form-entries .row input.label-input:focus,
+  .form-entries .row input.text-input:focus {
+    border-color: var(--signal);
+    box-shadow: 0 0 0 1px var(--signal);
+  }
+  .form-entries .row button.del {
+    flex: 0 0 auto;
+    padding: 0.3rem 0.55rem;
+    font-size: 0.875rem;
+    line-height: 1;
+  }
+  #f-entries-add {
+    align-self: flex-start;
+    margin-top: 0.1rem;
+  }
+  .form-entries-hint {
+    font-family: 'Mona Sans', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: normal;
+    color: var(--ink-faint);
+    margin-top: 0.15rem;
+  }
+
   /* ─── Action bar ───────────────────────────────────────────── */
   .actions {
     display: flex;
@@ -545,6 +611,11 @@
   <label id="f-url-row" style="display:none">URL part (max 15 chars)
     <input type="text" id="f-url" maxlength="15">
   </label>
+  <label id="f-entries-row" style="display:none">type_string entries
+    <div id="f-entries" class="form-entries"></div>
+    <button type="button" id="f-entries-add" class="btn">+ add row</button>
+    <div class="form-entries-hint">Tip: include \n to send Enter. 1..8 rows; label 1..15, text 1..63.</div>
+  </label>
 </div>
 
 <div class="actions">
@@ -633,6 +704,7 @@ const PARAM_FIELD = {
   media_key:     'media',
   mouse_click:   'button',
   wifi_request:  'url',
+  type_string:   'entries',
 };
 const NAME_MAX = 15;
 const PAGE_MAX = 8;
@@ -902,12 +974,14 @@ function renderForm() {
   actSel.onchange = () => {
     b.action = actSel.value;
     delete b.key; delete b.mods; delete b.media; delete b.button; delete b.url;
+    delete b.entries;
     renderForm();
     renderGrid();
   };
 
   const param = PARAM_FIELD[b.action];
-  ['f-key-row','f-mods-row','f-media-row','f-button-row','f-url-row'].forEach(id =>
+  ['f-key-row','f-mods-row','f-media-row','f-button-row','f-url-row',
+   'f-entries-row'].forEach(id =>
     el(id).style.display = 'none'
   );
   if (param === 'key') {
@@ -973,6 +1047,59 @@ function renderForm() {
     const inp = el('f-url');
     inp.value = b.url || '';
     inp.oninput = () => { b.url = inp.value; };
+  } else if (param === 'entries') {
+    el('f-entries-row').style.display = 'flex';
+    if (!Array.isArray(b.entries) || b.entries.length === 0) {
+      b.entries = [{label: '', text: ''}];
+    }
+    const container = el('f-entries');
+    const addBtn = el('f-entries-add');
+    const renderEntries = () => {
+      container.innerHTML = '';
+      b.entries.forEach((entry, idx) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const lbl = document.createElement('input');
+        lbl.type = 'text';
+        lbl.maxLength = 15;
+        lbl.value = entry.label || '';
+        lbl.placeholder = 'label';
+        lbl.className = 'label-input';
+        lbl.oninput = () => { entry.label = lbl.value; };
+        const txt = document.createElement('input');
+        txt.type = 'text';
+        txt.maxLength = 63;
+        txt.value = entry.text || '';
+        txt.placeholder = 'text (use \\n for Enter)';
+        txt.className = 'text-input';
+        txt.oninput = () => { entry.text = txt.value; };
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'btn btn-danger del';
+        del.textContent = '×';
+        del.title = 'Remove this row';
+        del.disabled = (b.entries.length <= 1);
+        del.onclick = () => {
+          if (b.entries.length <= 1) return;
+          b.entries.splice(idx, 1);
+          renderEntries();
+        };
+        row.appendChild(lbl);
+        row.appendChild(txt);
+        row.appendChild(del);
+        container.appendChild(row);
+      });
+      addBtn.disabled = (b.entries.length >= 8);
+      addBtn.title = addBtn.disabled
+        ? 'Maximum 8 entries'
+        : 'Append a new row';
+    };
+    addBtn.onclick = () => {
+      if (b.entries.length >= 8) return;
+      b.entries.push({label: '', text: ''});
+      renderEntries();
+    };
+    renderEntries();
   }
 }
 
