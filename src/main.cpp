@@ -21,8 +21,6 @@ BLECombo bleCombo("MomoCoderGGKP");
 #define I2C_SCL 1
 #define I2C_SDA 2
 
-#include "BlePage.h"
-#include "BondNicknames.h"
 #include "Display.h"
 #include "EditorPage.h"
 #include "Icons.h"
@@ -115,12 +113,6 @@ void transitionTo(ConnState newState) {
       adv->start();
     }
   }
-
-  // Refresh the BLE page whenever bonds may have changed: a successful
-  // pair always lands in Connected, and forgetAllBonds wipes them.
-  if (newState == ConnState::Connected) {
-    blePageRefresh();
-  }
 }
 
 void updateConnState() {
@@ -144,7 +136,10 @@ void updateConnState() {
 }
 
 // Spin-wait up to DISCONNECT_TIMEOUT_MS for the active peer (if any) to drop.
-// Shared prologue between enterPairingMode() and forgetAllBonds().
+// Shared prologue between enterPairingMode() and forgetAllBonds() — anything
+// that mutates bond state or restarts advertising needs the link torn down
+// first, otherwise the host keeps its bond while the ESP32 loses its half
+// and macOS falls into the "Forget Device + re-pair" loop.
 static void disconnectActivePeer() {
   auto *server = NimBLEDevice::getServer();
   if (!server || server->getConnectedCount() == 0) return;
@@ -172,7 +167,6 @@ void forgetAllBonds() {
   Serial.println("[INFO]: Wiping all BLE bonds");
   disconnectActivePeer();
   NimBLEDevice::deleteAllBonds();
-  blePageRefresh();
   transitionTo(ConnState::Discoverable);
 }
 
@@ -209,11 +203,9 @@ void setup(void) {
   mpuWake();
 
   wifiConfigsBegin();
-  bondNicknamesBegin();
   pagesConfigBegin();
   settingsBegin();
   wifiPageRefresh();
-  blePageRefresh();
   displaySetup(I2C_SDA, I2C_SCL);
 }
 
@@ -248,10 +240,6 @@ struct DisplayState {
   int8_t   wifiHighlight;
   uint16_t wifiActiveIdx;
   uint16_t wifiCount;
-  uint16_t blePickerPage;
-  int8_t   bleHighlight;
-  uint16_t bleActiveIdx;
-  uint16_t bleCount;
   uint8_t  setupState;       // (uint8_t)WifiSetupState
   uint16_t setupPickerPage;  // valid only in PickingSsid
   int8_t   setupHighlight;   // valid only in PickingSsid
@@ -275,10 +263,6 @@ struct DisplayState {
            wifiHighlight  != o.wifiHighlight  ||
            wifiActiveIdx  != o.wifiActiveIdx  ||
            wifiCount      != o.wifiCount      ||
-           blePickerPage  != o.blePickerPage  ||
-           bleHighlight   != o.bleHighlight   ||
-           bleActiveIdx   != o.bleActiveIdx   ||
-           bleCount       != o.bleCount       ||
            setupState     != o.setupState     ||
            setupPickerPage!= o.setupPickerPage||
            setupHighlight != o.setupHighlight ||
@@ -357,7 +341,7 @@ void renderPage(const DisplayState &s) {
     return;
   }
   // Transient page-name banner takes precedence on user pages — system
-  // pages have stable identities (Editor/Wifi/BLE/Settings) and don't
+  // pages have stable identities (Editor/Wifi/Settings) and don't
   // need the visual reminder.
   if (s.banner && isUserPage(s.page)) {
     renderPageBanner(userPages[(int)s.page].name);
@@ -365,10 +349,6 @@ void renderPage(const DisplayState &s) {
   }
   if (s.page == Page::Wifi) {
     wifiPageRender();
-    return;
-  }
-  if (s.page == Page::BLE) {
-    blePageRender();
     return;
   }
   if (s.page == Page::Editor) {
@@ -395,10 +375,10 @@ void renderPage(const DisplayState &s) {
       // sized to fit the ~18x16 cell with up to 3 chars centered.
       u8g2.setFont(u8g2_font_helvB12_tr);
       uint8_t tw = u8g2.getStrWidth(b.label);
-      // cellX/cellY are the icon-origin coords (top-left of the 16x16 box in
-      // U8g2's icon-glyph convention). Convert to text baseline for drawStr.
+      // cellY is the baseline (bottom of the 16-px cell) — same convention
+      // U8g2 uses for drawGlyph on the icon font.
       int textX = cellX + (16 - (int)tw) / 2;
-      int textY = cellY + 14;  // baseline within the 16-px-tall cell
+      int textY = cellY;
       u8g2.drawStr(textX, textY, b.label);
       // Restore the icon font so the next iteration's drawGlyph behaves.
       u8g2.setFont(u8g2_font_open_iconic_all_2x_t);
@@ -432,12 +412,10 @@ void printPage() {
   static DisplayState last = {ConnState::Booting, Page::User0,
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
-                              0xFFFF, -2, 0xFFFF, 0xFFFF,
                               0xFF, 0xFFFF, -2, 0xFF,
                               0xFF, 0xFFFF, 0xFF,
                               false, 0xFFFF, -2, 0xFFFF};
   WifiPageDigest wd = wifiPageGetDigest();
-  BlePageDigest  bd = blePageGetDigest();
   WifiSetupDigest sd = wifiSetupGetDigest();
   TypeStringPickerDigest pd = typeStringPickerGetDigest();
   DisplayState now = {connState, currentPage,
@@ -445,8 +423,6 @@ void printPage() {
                       mouseSensitivity, mouseMoveDelay,
                       wd.pageIdx, wd.highlightSlot,
                       wd.activeIdx, wd.count,
-                      bd.pageIdx, bd.highlightSlot,
-                      bd.activeIdx, bd.count,
                       sd.state, sd.pickerPage, sd.highlight,
                       sd.showQr,
                       (uint8_t)editorPageGetPhase(),

@@ -11,7 +11,7 @@
 // to FS so subsequent boots have a real file to load. On parse failure the
 // compiled-in defaults are used directly without touching FS.
 //
-// Wifi/BLE/Settings stay compile-time — those pages have functional roles
+// Wifi/Settings stay compile-time — those pages have functional roles
 // where remapping doesn't make sense.
 //
 // Call once in setup(), before any code reads bindings.

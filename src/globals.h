@@ -9,15 +9,14 @@
 // identity stays compile-time. NUM_PAGES is the compile-time slot count
 // for pageDefs[]; the actual rotation is numUserPages + NUM_SYSTEM_PAGES.
 constexpr int MAX_USER_PAGES   = 8;
-constexpr int NUM_SYSTEM_PAGES = 4;
+constexpr int NUM_SYSTEM_PAGES = 3;
 constexpr int NUM_PAGES        = MAX_USER_PAGES + NUM_SYSTEM_PAGES;
 
 enum class Page : int {
   User0 = 0, User1, User2, User3, User4, User5, User6, User7,
   Editor   = MAX_USER_PAGES,     // 8  — on-device pages.json editor
   Wifi     = 9,                  // saved Wi-Fi configs picker
-  BLE      = 10,                 // saved BLE bonds picker
-  Settings = 11,                 // sensitivity/delay/brightness + BLE pairing
+  Settings = 10,                 // sensitivity/delay/brightness + BLE pairing
 };
 
 extern uint8_t numUserPages;     // 1..MAX_USER_PAGES, set by PagesConfig

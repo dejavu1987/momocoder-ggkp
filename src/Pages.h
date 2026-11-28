@@ -83,7 +83,7 @@ struct PageDef {
 
 extern const PageDef pageDefs[NUM_PAGES];
 
-// Shared list-picker button vocabulary, used by Wifi/BLE pages and the
+// Shared list-picker button vocabulary, used by the Wifi page and the
 // TypeStringPicker overlay.
 extern const Binding pickerBindings[9];
 

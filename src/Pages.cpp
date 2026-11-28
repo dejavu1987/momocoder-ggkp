@@ -1,7 +1,6 @@
 #include "Pages.h"
 #include "Keypad.h"
 #include <BLECombo.h>
-#include "BlePage.h"
 #include "EditorPage.h"
 #include "Icons.h"
 #include "ListPicker.h"
@@ -20,7 +19,7 @@
 //
 // The Mouse, Media, and Remote tables are loaded from /pages.json on
 // boot (see PagesConfig). The pageDefs[] entries below point at the
-// runtime-populated arrays. Wifi/BLE/Settings stay compile-time —
+// runtime-populated arrays. Wifi/Settings stay compile-time —
 // those pages have functional roles where remapping doesn't make sense.
 
 // Page::Settings — air-mouse tuning + BLE re-pairing. Bottom row icons exist
@@ -41,9 +40,9 @@ static const Binding settingsBindings[] = {
   {ICON_TIMER,            "", {ActionKind::AdjustDelay,  {.delta = +5}}},
 };
 
-// Shared list-picker button vocabulary. Used by Page::Wifi, Page::BLE,
-// and the TypeStringPicker overlay (via Keypad.cpp), since all three
-// drive identical row/page/confirm primitives.
+// Shared list-picker button vocabulary. Used by Page::Wifi and the
+// TypeStringPicker overlay (via Keypad.cpp), since both drive identical
+// row/page/confirm primitives.
 //   A : row 0 highlight   UP: nav-prev   B : row 1 highlight
 //   LT: page back         OK: confirm    RT: page forward
 //   C : row 2 highlight   DN: nav-next   D : row 3 highlight
@@ -94,7 +93,6 @@ const PageDef pageDefs[NUM_PAGES] = {
   {Page::User7,    userPages[7].slots, 9},
   {Page::Editor,   editorBindings,   9},
   {Page::Wifi,     pickerBindings,   9},
-  {Page::BLE,      pickerBindings,   9},
   {Page::Settings, settingsBindings, 9},
 };
 
@@ -128,7 +126,6 @@ static ListPickerView* currentListPickerView() {
   if (typeStringPickerActive()) return typeStringPickerGetView();
   switch (currentPage) {
     case Page::Wifi: return wifiPageGetView();
-    case Page::BLE:  return blePageGetView();
     default:         return nullptr;
   }
 }
@@ -231,7 +228,6 @@ void executeAction(const Action& a) {
     // Confirm dispatches by item kind, so it stays page-specific.
     switch (currentPage) {
       case Page::Wifi: wifiPageOnConfirm(); break;
-      case Page::BLE:  blePageOnConfirm();  break;
       default: break;
     }
     break;
