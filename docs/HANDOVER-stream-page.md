@@ -12,6 +12,15 @@ Written 2026-11-30. Start a new session here to build this.
 - `tools/editor-test` (headless Chrome against a fake API) passes 17/17: spec checks 2 and 3 and the editor half of 4.
 - Still to do on the device: checks 1 (flash `uploadfs` after exporting the owner's pages), 4 (OLED), 5–6 (keystrokes, needs BLE), 7, 8. Wokwi was considered and dropped: no BLE, and without a BLE link the keypad ignores everything except the pairing buttons.
 
+## Update 2026-11-30: CLIP key on slot C (branch `stream-clip-key`, not merged)
+
+Slot C, blank (`none`) until now, is `{ "icon": "bookmark", "action": "key", "key": "K", "mods": ["GUI", "ALT", "SHIFT"] }`: Cmd+Option+Shift+K, the "save clip" shortcut Minimal Streamer is getting (spec: `~/dejavu/minimal-streamer/docs/superpowers/specs/2026-11-30-clip-that-design.md`, Part 2; the shortcut string is a contract with that repo). Changed: `data/pages.json`, `DEFAULT_PAGES_JSON` (via `tools/sync_default_pages.py --write`, now in sync), the stream-page design spec, and `tools/editor-test`.
+
+- `pio run`: same 16 warnings as before; flash 1,241,677 → 1,241,805 B (default JSON grew), RAM unchanged.
+- `tools/editor-test` passes 18/18. The Stream page no longer has a `none` slot, so the `none` checks (blank slot, save, serialise) moved to a fixture: a sixth "Blank" page added in `test.js`. A new check pins slot C to key K, GUI+ALT+SHIFT, bookmark.
+- Still to do on the device: slot C shows the bookmark icon on the OLED, and pressing it sends Cmd+Opt+Shift+K (check in a key-event tester; the streamer's clip shortcut is needed for the real effect).
+- Getting it onto the owner's device: flashing firmware does not change the device's `/pages.json`. Edit slot C in the on-device editor (`http://ggkp.local`), or run `pio run -t uploadfs`, which overwrites all of the owner's pages (export them first). Nothing was uploaded to any device in this change.
+
 Original state before the build: designed, not started.
 
 The design is `docs/superpowers/specs/2026-11-30-stream-page-design.md`. Its owner approved it in conversation on 2026-11-30.

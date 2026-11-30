@@ -320,7 +320,14 @@
           ]
         },
         {
-          "action": "none"
+          "icon": "bookmark",
+          "action": "key",
+          "key": "K",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
         },
         {
           "icon": "chevron_bottom",

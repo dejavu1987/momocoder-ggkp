@@ -384,7 +384,14 @@ static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
           ]
         },
         {
-          "action": "none"
+          "icon": "bookmark",
+          "action": "key",
+          "key": "K",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
         },
         {
           "icon": "chevron_bottom",

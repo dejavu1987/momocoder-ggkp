@@ -44,6 +44,12 @@ function loadSymbols() {
 
 const symbols = loadSymbols();
 let pagesDoc = JSON.parse(fs.readFileSync(path.join(REPO, 'data/pages.json'), 'utf8'));
+// Fixture for the "none" action: the built-in Stream page no longer has a
+// blank slot, so add a sixth user page whose slot C (6) is {"action":"none"}.
+pagesDoc.user_pages.push({
+  name: 'Blank', mouse_enabled: false,
+  slots: JSON.parse(JSON.stringify(pagesDoc.user_pages[4].slots)).map((s, i) => i === 6 ? {action: 'none'} : s),
+});
 const puts = [];
 
 function validateSlot(o) {
@@ -141,17 +147,25 @@ const check = (name, cond, detail = '') => { results.push({name, pass: !!cond, d
   check('Stream tab is fifth', tabNames[4] === 'Stream', tabNames.join(','));
   await page.$$eval('#tabs .tab-label', ls => ls[4].click());
   await page.screenshot({path: path.join(OUT, 'stream-grid.png'), clip: await page.$eval('#grid', g => { const r = g.getBoundingClientRect(); return {x: r.x, y: r.y, width: r.width, height: r.height}; })});
-  const cellC = await page.$$eval('#grid .cell', cs => ({svg: !!cs[6].querySelector('svg'), text: cs[6].textContent}));
-  check('slot C shows no icon and action "none"', !cellC.svg && /none/.test(cellC.text), JSON.stringify(cellC));
   const svgCount = await page.$$eval('#grid .cell', cs => cs.filter(c => c.querySelector('svg')).length);
-  check('other 8 Stream cells show an icon', svgCount === 8, `${svgCount}`);
+  check('all 9 Stream cells show an icon (C is the bookmark)', svgCount === 9, `${svgCount}`);
+  const slotC = pagesDoc.user_pages[4].slots[6];
+  check('Stream slot C is key K with GUI+ALT+SHIFT and bookmark icon',
+    slotC.action === 'key' && slotC.key === 'K' && slotC.icon === 'bookmark' &&
+    JSON.stringify(slotC.mods) === '["GUI","ALT","SHIFT"]', JSON.stringify(slotC));
 
-  // Check 3a: existing none slot, display row hidden, saves
+  // Check 3a: existing none slot (fixture page "Blank", sixth tab), display row hidden, saves
+  await page.$$eval('#tabs .tab-label', ls => ls[5].click());
+  const cellC = await page.$$eval('#grid .cell', cs => ({svg: !!cs[6].querySelector('svg'), text: cs[6].textContent}));
+  check('fixture slot C shows no icon and action "none"', !cellC.svg && /none/.test(cellC.text), JSON.stringify(cellC));
   await clickCell(6);
   check('Display row hidden for none slot', await displayHidden());
   let b = await save();
   check('save with blank none slot succeeds', /toast/.test(b.cls) && /Saved/.test(b.text), JSON.stringify(b));
-  check('none slot serialised as {action:"none"}', JSON.stringify(puts.at(-1).user_pages[4].slots[6]) === '{"action":"none"}', JSON.stringify(puts.at(-1).user_pages[4].slots[6]));
+  check('none slot serialised as {action:"none"}', JSON.stringify(puts.at(-1).user_pages[5].slots[6]) === '{"action":"none"}', JSON.stringify(puts.at(-1).user_pages[5].slots[6]));
+
+  // back to the Stream page for the D-slot checks
+  await page.$$eval('#tabs .tab-label', ls => ls[4].click());
 
   // Check 3b: switch D (key Stop) to none
   await clickCell(8);

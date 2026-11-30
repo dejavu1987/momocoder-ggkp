@@ -13,7 +13,7 @@ The streamer's side, four new shortcuts beside its existing two, is designed in 
 - **Keystrokes only.** No Wi-Fi, no status, no new connection. The owner chose this over a status display; Start and Stop then never depend on a network.
 - **No new action type for the streamer.** The page is made of `key` bindings with modifiers, which the firmware already sends. What it lacks is a few names in its lookup tables.
 - **Separate keys for each direction.** The keypad cannot show whether the stream is muted, so Mute always mutes and Unmute always unmutes; the same for the camera.
-- **Blank keys do nothing.** Every page needs nine bindings. On this page a stray press must not do something unexpected, so the unused key gets a new `none` action rather than an invented binding.
+- **A `none` action for blank keys.** Every page needs nine bindings, so the firmware gained a `none` action rather than inventing bindings for unused keys. The Stream page first used it for slot C; C is now Clip, and no built-in page uses `none`, but the action stays available.
 
 ## Changes
 
@@ -61,8 +61,8 @@ Added after the Claude page, in both `data/pages.json` and the built-in `DEFAULT
 │    Hide camera │    record  │    Show camera │
 │                │    Start   │                │
 ├────────────────┼────────────┼────────────────┤
-│ C  none        │ DN  next   │ D  media_stop  │
-│                │            │    Stop        │
+│ C  bookmark    │ DN  next   │ D  media_stop  │
+│    Clip        │            │    Stop        │
 └────────────────┴────────────┴────────────────┘
 ```
 
@@ -74,17 +74,17 @@ Added after the Claude page, in both `data/pages.json` and the built-in `DEFAULT
 | LT | `key` | `H` | `GUI`, `ALT`, `SHIFT` |
 | OK | `key` | `S` | `GUI`, `ALT`, `SHIFT` |
 | RT | `key` | `C` | `GUI`, `ALT`, `SHIFT` |
-| C | `none` | | |
+| C | `key` | `K` | `GUI`, `ALT`, `SHIFT` |
 | DN | `nav_next` | | |
 | D | `key` | `X` | `GUI`, `ALT`, `SHIFT` |
 
 `mouse_enabled` is `false`.
 
-*Why this layout:* Start is the big centre key. Stop is alone in a corner, with the blank key on its left and Next above it, so moving between pages cannot end a stream. Each pair of opposites is mirrored across the middle column. Navigation is on UP and DN, as on every page.
+*Why this layout:* Start is the big centre key. Stop is alone in a corner, with Clip on its left and Next above it, so moving between pages cannot end a stream. C (Clip, added 2026-11-30) is the corner opposite Stop, so a stray press saves a clip rather than ending the stream. Each pair of opposites is mirrored across the middle column. Navigation is on UP and DN, as on every page.
 
 *Mac only:* `GUI` is Command. The streamer has only run on macOS; on Windows its shortcuts use Ctrl, so the page would need `CTRL` in place of `GUI`.
 
-These shortcuts are a contract with the streamer's spec. Changing one means changing both.
+These shortcuts are a contract with the streamer's spec. Changing one means changing both. The table is now also shared with the clip-that spec (`~/dejavu/minimal-streamer/docs/superpowers/specs/2026-11-30-clip-that-design.md`), which adds Clip, `CommandOrControl+Alt+Shift+K`.
 
 ## Getting the page onto a device
 
@@ -97,9 +97,9 @@ The project has no unit tests (`test/` holds only a README). By hand:
 1. `pio run` builds with no new warnings. Note the flash use before and after. `data/pages.json` and `DEFAULT_PAGES_JSON` are identical (compare them with a script, not by eye). The changed `editor.html` reaches the device with `pio run -t buildfs && pio run -t uploadfs`, which also replaces the device's `/pages.json` (see "Getting the page onto a device"): export it from the editor first and import it afterwards.
 2. On a device with the new firmware, the editor's dropdowns list `A` to `Z`, the five icons and `none`.
 3. A page with a `none` slot and no icon or label saves. Every other action still asks for an icon or label.
-4. The Stream page shows the right icons, the blank slot is blank, and C does nothing.
-5. With a text editor in front, each key types nothing but the right shortcut (check with macOS's keyboard viewer or a key-event tester). This can be done before the streamer has its new shortcuts.
-6. With the new Minimal Streamer running and its window hidden: OK starts a stream, A and B mute and unmute, LT and RT hide and show the camera, D stops it.
+4. The Stream page shows the right icons, including the bookmark on C.
+5. With a text editor in front, each key (including C, Cmd+Option+Shift+K) types nothing but the right shortcut (check with macOS's keyboard viewer or a key-event tester). This can be done before the streamer has its new shortcuts.
+6. With the new Minimal Streamer running and its window hidden: OK starts a stream, A and B mute and unmute, LT and RT hide and show the camera, D stops it, and C saves a clip once the streamer has the clip shortcut (see the clip-that spec).
 7. A device with no `/pages.json` boots with five user pages, the Stream page last.
 8. The existing pages behave as before.
 
