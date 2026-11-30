@@ -19,6 +19,33 @@ uint16_t pagesConfigBindingsRevision() { return bindingsRev; }
 // keyPtr field; mirrors the same trick used by the legacy compile-time
 // table. Digit storage follows the same pattern.
 static const uint8_t KEY_F_LOWER = 'f';
+// Letters A..Z (F above). Lowercase so a binding without SHIFT in its
+// mods sends no shift; BLECombo maps ASCII to HID usages.
+static const uint8_t KEY_A_LOWER = 'a';
+static const uint8_t KEY_B_LOWER = 'b';
+static const uint8_t KEY_C_LOWER = 'c';
+static const uint8_t KEY_D_LOWER = 'd';
+static const uint8_t KEY_E_LOWER = 'e';
+static const uint8_t KEY_G_LOWER = 'g';
+static const uint8_t KEY_H_LOWER = 'h';
+static const uint8_t KEY_I_LOWER = 'i';
+static const uint8_t KEY_J_LOWER = 'j';
+static const uint8_t KEY_K_LOWER = 'k';
+static const uint8_t KEY_L_LOWER = 'l';
+static const uint8_t KEY_M_LOWER = 'm';
+static const uint8_t KEY_N_LOWER = 'n';
+static const uint8_t KEY_O_LOWER = 'o';
+static const uint8_t KEY_P_LOWER = 'p';
+static const uint8_t KEY_Q_LOWER = 'q';
+static const uint8_t KEY_R_LOWER = 'r';
+static const uint8_t KEY_S_LOWER = 's';
+static const uint8_t KEY_T_LOWER = 't';
+static const uint8_t KEY_U_LOWER = 'u';
+static const uint8_t KEY_V_LOWER = 'v';
+static const uint8_t KEY_W_LOWER = 'w';
+static const uint8_t KEY_X_LOWER = 'x';
+static const uint8_t KEY_Y_LOWER = 'y';
+static const uint8_t KEY_Z_LOWER = 'z';
 static const uint8_t KEY_DIGIT_0 = '0';
 static const uint8_t KEY_DIGIT_1 = '1';
 static const uint8_t KEY_DIGIT_2 = '2';
@@ -334,7 +361,32 @@ static const KeyEntry keyTable[] = {
   {"RIGHT_ARROW", &KEY_RIGHT_ARROW},
   {"UP_ARROW",    &KEY_UP_ARROW},
   {"DOWN_ARROW",  &KEY_DOWN_ARROW},
+  {"A",           &KEY_A_LOWER},
+  {"B",           &KEY_B_LOWER},
+  {"C",           &KEY_C_LOWER},
+  {"D",           &KEY_D_LOWER},
+  {"E",           &KEY_E_LOWER},
   {"F",           &KEY_F_LOWER},
+  {"G",           &KEY_G_LOWER},
+  {"H",           &KEY_H_LOWER},
+  {"I",           &KEY_I_LOWER},
+  {"J",           &KEY_J_LOWER},
+  {"K",           &KEY_K_LOWER},
+  {"L",           &KEY_L_LOWER},
+  {"M",           &KEY_M_LOWER},
+  {"N",           &KEY_N_LOWER},
+  {"O",           &KEY_O_LOWER},
+  {"P",           &KEY_P_LOWER},
+  {"Q",           &KEY_Q_LOWER},
+  {"R",           &KEY_R_LOWER},
+  {"S",           &KEY_S_LOWER},
+  {"T",           &KEY_T_LOWER},
+  {"U",           &KEY_U_LOWER},
+  {"V",           &KEY_V_LOWER},
+  {"W",           &KEY_W_LOWER},
+  {"X",           &KEY_X_LOWER},
+  {"Y",           &KEY_Y_LOWER},
+  {"Z",           &KEY_Z_LOWER},
   {"0",           &KEY_DIGIT_0},
   {"1",           &KEY_DIGIT_1},
   {"2",           &KEY_DIGIT_2},
