@@ -430,8 +430,10 @@ static const IconEntry iconTable[] = {
   {"action_undo",         ICON_ACTION_UNDO},
   {"arrow_left",          ICON_ARROW_LEFT},
   {"arrow_right",         ICON_ARROW_RIGHT},
+  {"ban",                 ICON_BAN},
   {"badge",               ICON_BADGE},
   {"bookmark",            ICON_BOOKMARK},
+  {"camera_slr",          ICON_CAMERA_SLR},
   {"chevron_bottom",      ICON_CHEVRON_BOTTOM},
   {"chevron_top",         ICON_CHEVRON_TOP},
   {"circle_check",        ICON_CIRCLE_CHECK},
@@ -440,14 +442,17 @@ static const IconEntry iconTable[] = {
   {"fullscreen_enter",    ICON_FULLSCREEN_ENTER},
   {"loop",                ICON_LOOP},
   {"media_play",          ICON_MEDIA_PLAY},
+  {"media_record",        ICON_MEDIA_RECORD},
   {"media_skip_backward", ICON_MEDIA_SKIP_BACKWARD},
   {"media_skip_forward",  ICON_MEDIA_SKIP_FORWARD},
+  {"media_stop",          ICON_MEDIA_STOP},
   {"menu",                ICON_MENU},
   {"move",                ICON_MOVE},
   {"tag",                 ICON_TAG},
   {"target",              ICON_TARGET},
   {"volume_high",         ICON_VOLUME_HIGH},
   {"volume_low",          ICON_VOLUME_LOW},
+  {"volume_off",          ICON_VOLUME_OFF},
 };
 
 static const char* iconNameFor(uint16_t glyph) {
