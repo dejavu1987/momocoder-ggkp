@@ -994,8 +994,11 @@ static bool loadFromFs() {
     return false;
   }
   size_t sz = f.size();
-  // Cap; current default is ~1.7 KB. 8 KB allows reasonable expansion.
-  if (sz == 0 || sz > 8192) {
+  // Cap. The pretty-printed default (data/pages.json via uploadfs) is
+  // ~7 KB for five pages; editor saves are compact and capped at 8 KB by
+  // the PUT path. 16 KB leaves room for all eight pages pretty-printed,
+  // so an over-size file isn't silently replaced by the defaults.
+  if (sz == 0 || sz > 16384) {
     Serial.printf("[PAGECFG] /pages.json size %u rejected\n", (unsigned)sz);
     f.close();
     return false;
