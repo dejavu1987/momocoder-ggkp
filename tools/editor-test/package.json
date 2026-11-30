@@ -1,0 +1,11 @@
+{
+  "name": "ggkp-editor-test",
+  "private": true,
+  "description": "Headless test of data/editor.html against a fake GGKP API",
+  "scripts": {
+    "test": "node test.js"
+  },
+  "dependencies": {
+    "puppeteer-core": "23.11.1"
+  }
+}

@@ -20,6 +20,7 @@ pio pkg install                      # install/refresh lib_deps
 pio run -t buildfs                   # build LittleFS image from data/
 pio run -t uploadfs                  # flash LittleFS image (push edits to /pages.json)
 python3 -I tools/sync_default_pages.py   # check DEFAULT_PAGES_JSON == data/pages.json (--write to regenerate)
+npm --prefix tools/editor-test install && npm --prefix tools/editor-test test   # headless editor.html test vs a fake API (needs Google Chrome)
 ```
 
 The board exposes USB CDC (`ARDUINO_USB_CDC_ON_BOOT=1`); `Serial` prints over USB, no extra UART adapter.
