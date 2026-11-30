@@ -4,7 +4,15 @@ Written 2026-11-30. Start a new session here to build this.
 
 ## State
 
-Designed, not started. Nothing is built, no branch exists, and no plan is written yet.
+**Built on branch `stream-page` (2026-11-30), not merged, not pushed, not yet tried on the device.** Plan: `docs/superpowers/plans/2026-11-30-stream-page.md` (Tasks 0–7 done; Task 8 needs the device, Task 9 is close-out).
+
+- `pio run` builds with the same 16 warnings as `main`; flash 1,238,045 → 1,241,677 B, RAM unchanged.
+- The built-in default had drifted from `data/pages.json` (commit `f1b6a20`); it was resynced from the file, and `tools/sync_default_pages.py` now keeps them equal. Side effect: the built-in Claude page's `123` key sends `1`–`4` plus Enter, as `data/pages.json` already did.
+- `/pages.json` load cap raised from 8 KB to 16 KB (the pretty-printed default is ~7 KB).
+- `tools/editor-test` (headless Chrome against a fake API) passes 17/17: spec checks 2 and 3 and the editor half of 4.
+- Still to do on the device: checks 1 (flash `uploadfs` after exporting the owner's pages), 4 (OLED), 5–6 (keystrokes, needs BLE), 7, 8. Wokwi was considered and dropped: no BLE, and without a BLE link the keypad ignores everything except the pairing buttons.
+
+Original state before the build: designed, not started.
 
 The design is `docs/superpowers/specs/2026-11-30-stream-page-design.md`. Its owner approved it in conversation on 2026-11-30.
 
