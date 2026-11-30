@@ -31,12 +31,10 @@ static const uint8_t KEY_DIGIT_8 = '8';
 static const uint8_t KEY_DIGIT_9 = '9';
 static const uint8_t KEY_SPACE_CH = ' ';
 
-// Compiled-in default JSON (schema v2). Written to FS on first boot.
-// Kept in sync with data/pages.json — `pio run -t buildfs && uploadfs`
-// ships the same content from the data/ directory for explicit FS
-// provisioning. The icon/action content matches the previous v1
-// defaults; user_pages[0] is the (former) Mouse page with
-// mouse_enabled=true, [1] is Media, [2] is Remote.
+// Compiled-in default JSON. Written to FS on first boot, on parse
+// rejection, and by the editor's Reset. Must stay byte-identical to
+// data/pages.json (the source of truth): after editing that file run
+//   python3 -I tools/sync_default_pages.py --write
 static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
   "version": 3,
   "user_pages": [
@@ -44,77 +42,260 @@ static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
       "name": "Mouse",
       "mouse_enabled": true,
       "slots": [
-        {"icon": "circle_x",       "action": "key",          "key": "ESC"},
-        {"icon": "chevron_top",    "action": "nav_prev"},
-        {"icon": "loop",           "action": "toggle_scroll"},
-        {"icon": "target",         "action": "mouse_click",  "button": "left"},
-        {"icon": "menu",           "action": "mouse_click",  "button": "right"},
-        {"icon": "action_undo",    "action": "mouse_click",  "button": "back"},
-        {"icon": "move",           "action": "toggle_drag"},
-        {"icon": "chevron_bottom", "action": "nav_next"},
-        {"icon": "action_redo",    "action": "mouse_click",  "button": "forward"}
+        {
+          "icon": "circle_x",
+          "action": "key",
+          "key": "ESC"
+        },
+        {
+          "icon": "chevron_top",
+          "action": "nav_prev"
+        },
+        {
+          "icon": "loop",
+          "action": "toggle_scroll"
+        },
+        {
+          "icon": "target",
+          "action": "mouse_click",
+          "button": "left"
+        },
+        {
+          "icon": "menu",
+          "action": "mouse_click",
+          "button": "right"
+        },
+        {
+          "icon": "action_undo",
+          "action": "mouse_click",
+          "button": "back"
+        },
+        {
+          "icon": "move",
+          "action": "toggle_drag"
+        },
+        {
+          "icon": "chevron_bottom",
+          "action": "nav_next"
+        },
+        {
+          "icon": "action_redo",
+          "action": "mouse_click",
+          "button": "forward"
+        }
       ]
     },
     {
       "name": "Media",
       "mouse_enabled": false,
       "slots": [
-        {"icon": "circle_x",            "action": "key",       "key": "ESC"},
-        {"icon": "chevron_top",         "action": "nav_prev"},
-        {"icon": "fullscreen_enter",    "action": "key",       "key": "F"},
-        {"icon": "media_skip_backward", "action": "key",       "key": "LEFT_ARROW"},
-        {"icon": "media_play",          "action": "media_key", "media": "PLAY_PAUSE"},
-        {"icon": "media_skip_forward",  "action": "key",       "key": "RIGHT_ARROW"},
-        {"icon": "volume_low",          "action": "media_key", "media": "VOLUME_DOWN"},
-        {"icon": "chevron_bottom",      "action": "nav_next"},
-        {"icon": "volume_high",         "action": "media_key", "media": "VOLUME_UP"}
+        {
+          "icon": "circle_x",
+          "action": "key",
+          "key": "ESC"
+        },
+        {
+          "icon": "chevron_top",
+          "action": "nav_prev"
+        },
+        {
+          "icon": "fullscreen_enter",
+          "action": "key",
+          "key": "F"
+        },
+        {
+          "icon": "media_skip_backward",
+          "action": "key",
+          "key": "LEFT_ARROW"
+        },
+        {
+          "icon": "media_play",
+          "action": "media_key",
+          "media": "PLAY_PAUSE"
+        },
+        {
+          "icon": "media_skip_forward",
+          "action": "key",
+          "key": "RIGHT_ARROW"
+        },
+        {
+          "icon": "volume_low",
+          "action": "media_key",
+          "media": "VOLUME_DOWN"
+        },
+        {
+          "icon": "chevron_bottom",
+          "action": "nav_next"
+        },
+        {
+          "icon": "volume_high",
+          "action": "media_key",
+          "media": "VOLUME_UP"
+        }
       ]
     },
     {
       "name": "Remote",
       "mouse_enabled": false,
       "slots": [
-        {"icon": "bookmark",       "action": "wifi_request", "url": "A"},
-        {"icon": "chevron_top",    "action": "nav_prev"},
-        {"icon": "badge",          "action": "wifi_request", "url": "B"},
-        {"icon": "arrow_left",     "action": "wifi_request", "url": "left"},
-        {"icon": "circle_check",   "action": "wifi_request", "url": "ok"},
-        {"icon": "arrow_right",    "action": "wifi_request", "url": "right"},
-        {"icon": "flag",           "action": "wifi_request", "url": "C"},
-        {"icon": "chevron_bottom", "action": "nav_next"},
-        {"icon": "tag",            "action": "wifi_request", "url": "D"}
+        {
+          "icon": "bookmark",
+          "action": "wifi_request",
+          "url": "A"
+        },
+        {
+          "icon": "chevron_top",
+          "action": "nav_prev"
+        },
+        {
+          "icon": "badge",
+          "action": "wifi_request",
+          "url": "B"
+        },
+        {
+          "icon": "arrow_left",
+          "action": "wifi_request",
+          "url": "left"
+        },
+        {
+          "icon": "circle_check",
+          "action": "wifi_request",
+          "url": "ok"
+        },
+        {
+          "icon": "arrow_right",
+          "action": "wifi_request",
+          "url": "right"
+        },
+        {
+          "icon": "flag",
+          "action": "wifi_request",
+          "url": "C"
+        },
+        {
+          "icon": "chevron_bottom",
+          "action": "nav_next"
+        },
+        {
+          "icon": "tag",
+          "action": "wifi_request",
+          "url": "D"
+        }
       ]
     },
     {
       "name": "Claude",
       "mouse_enabled": false,
       "slots": [
-        {"icon": "circle_x",       "action": "key",         "key": "ESC"},
-        {"icon": "chevron_top",    "action": "nav_prev"},
-        {"icon": "circle_check",   "action": "key",         "key": "ENTER"},
-        {"icon": "loop",           "action": "key",         "key": "TAB", "mods": ["SHIFT"]},
-        {"icon": "tag",            "action": "type_string", "entries": [
-          {"label": "clear",   "text": "/clear\n"},
-          {"label": "compact", "text": "/compact\n"},
-          {"label": "model",   "text": "/model\n"},
-          {"label": "resume",  "text": "/resume\n"},
-          {"label": "undo",    "text": "/undo\n"},
-          {"label": "agents",  "text": "/agents\n"}
-        ]},
-        {"icon": "chevron_top",    "action": "key",         "key": "UP_ARROW"},
-        {"icon": "badge",          "action": "type_string", "entries": [
-          {"label": "yes",      "text": "yes\n"},
-          {"label": "no",       "text": "no\n"},
-          {"label": "continue", "text": "continue\n"},
-          {"label": "proceed",  "text": "proceed\n"},
-          {"label": "try diff", "text": "try a different approach\n"}
-        ]},
-        {"icon": "chevron_bottom", "action": "nav_next"},
-        {"label": "123",           "action": "type_string", "entries": [
-          {"label": "1", "text": "1"},
-          {"label": "2", "text": "2"},
-          {"label": "3", "text": "3"}
-        ]}
+        {
+          "icon": "circle_x",
+          "action": "key",
+          "key": "ESC"
+        },
+        {
+          "icon": "chevron_top",
+          "action": "nav_prev"
+        },
+        {
+          "icon": "circle_check",
+          "action": "key",
+          "key": "ENTER"
+        },
+        {
+          "icon": "loop",
+          "action": "key",
+          "key": "TAB",
+          "mods": [
+            "SHIFT"
+          ]
+        },
+        {
+          "icon": "tag",
+          "action": "type_string",
+          "entries": [
+            {
+              "label": "clear",
+              "text": "/clear\n"
+            },
+            {
+              "label": "compact",
+              "text": "/compact\n"
+            },
+            {
+              "label": "model",
+              "text": "/model\n"
+            },
+            {
+              "label": "resume",
+              "text": "/resume\n"
+            },
+            {
+              "label": "undo",
+              "text": "/undo\n"
+            },
+            {
+              "label": "agents",
+              "text": "/agents\n"
+            }
+          ]
+        },
+        {
+          "icon": "chevron_top",
+          "action": "key",
+          "key": "UP_ARROW"
+        },
+        {
+          "icon": "badge",
+          "action": "type_string",
+          "entries": [
+            {
+              "label": "yes",
+              "text": "yes\n"
+            },
+            {
+              "label": "no",
+              "text": "no\n"
+            },
+            {
+              "label": "continue",
+              "text": "continue\n"
+            },
+            {
+              "label": "proceed",
+              "text": "proceed\n"
+            },
+            {
+              "label": "try diff",
+              "text": "try a different approach\n"
+            }
+          ]
+        },
+        {
+          "icon": "chevron_bottom",
+          "action": "nav_next"
+        },
+        {
+          "label": "123",
+          "action": "type_string",
+          "entries": [
+            {
+              "label": "1",
+              "text": "1\n"
+            },
+            {
+              "label": "2",
+              "text": "2\n"
+            },
+            {
+              "label": "3",
+              "text": "3\n"
+            },
+            {
+              "label": "4",
+              "text": "4\n"
+            }
+          ]
+        }
       ]
     }
   ]
