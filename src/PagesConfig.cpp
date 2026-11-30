@@ -324,6 +324,83 @@ static const char DEFAULT_PAGES_JSON[] PROGMEM = R"JSON({
           ]
         }
       ]
+    },
+    {
+      "name": "Stream",
+      "mouse_enabled": false,
+      "slots": [
+        {
+          "icon": "volume_off",
+          "action": "key",
+          "key": "M",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        },
+        {
+          "icon": "chevron_top",
+          "action": "nav_prev"
+        },
+        {
+          "icon": "volume_high",
+          "action": "key",
+          "key": "U",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        },
+        {
+          "icon": "ban",
+          "action": "key",
+          "key": "H",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        },
+        {
+          "icon": "media_record",
+          "action": "key",
+          "key": "S",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        },
+        {
+          "icon": "camera_slr",
+          "action": "key",
+          "key": "C",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        },
+        {
+          "action": "none"
+        },
+        {
+          "icon": "chevron_bottom",
+          "action": "nav_next"
+        },
+        {
+          "icon": "media_stop",
+          "action": "key",
+          "key": "X",
+          "mods": [
+            "GUI",
+            "ALT",
+            "SHIFT"
+          ]
+        }
+      ]
     }
   ]
 })JSON";
