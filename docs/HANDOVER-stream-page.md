@@ -4,7 +4,7 @@ Written 2026-11-30. Start a new session here to build this.
 
 ## State
 
-**Built on branch `stream-page` (2026-11-30), not merged, not pushed, not yet tried on the device.** Plan: `docs/superpowers/plans/2026-11-30-stream-page.md` (Tasks 0–7 done; Task 8 needs the device, Task 9 is close-out).
+**Built and merged to `main` (2026-11-30, fast-forward, no PR), not yet tried on the device.** Plan: `docs/superpowers/plans/2026-11-30-stream-page.md` (Tasks 0–7 done; Task 8 needs the device, Task 9 is close-out).
 
 - `pio run` builds with the same 16 warnings as `main`; flash 1,238,045 → 1,241,677 B, RAM unchanged.
 - The built-in default had drifted from `data/pages.json` (commit `f1b6a20`); it was resynced from the file, and `tools/sync_default_pages.py` now keeps them equal. Side effect: the built-in Claude page's `123` key sends `1`–`4` plus Enter, as `data/pages.json` already did.
