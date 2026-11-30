@@ -1021,6 +1021,7 @@ function renderForm() {
   const displayRow = el('f-display-row');
   const segIcon = displayRow.querySelector('[data-mode="icon"]');
   const segLabel = displayRow.querySelector('[data-mode="label"]');
+  displayRow.style.display = (b.action === 'none') ? 'none' : '';
 
   iconSel.innerHTML = '';
   symbols.icons.forEach(ic => {
@@ -1078,9 +1079,17 @@ function renderForm() {
     actSel.appendChild(o);
   });
   actSel.onchange = () => {
+    const wasNone = b.action === 'none';
     b.action = actSel.value;
     delete b.key; delete b.mods; delete b.media; delete b.button; delete b.url;
     delete b.entries;
+    if (b.action === 'none') {
+      // A none slot is blank on the device; don't carry a stale icon over.
+      delete b.icon; delete b.label;
+    } else if (wasNone && !b.icon && !b.label) {
+      // Every other action needs an icon or label to save.
+      b.icon = symbols.icons[0].name;
+    }
     renderForm();
     renderGrid();
   };
