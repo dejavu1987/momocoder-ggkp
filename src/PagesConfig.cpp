@@ -347,6 +347,7 @@ static const ActionEntry actionTable[] = {
   {"nav_next",      ActionKind::NavNext},
   {"wifi_request",  ActionKind::WifiRequest},
   {"type_string",   ActionKind::TypeString},
+  {"none",          ActionKind::None},
 };
 
 struct KeyEntry { const char* name; const uint8_t* ptr; };
@@ -506,27 +507,6 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
     out.label[llen] = 0;
   }
 
-  const char* iconName = obj["icon"] | (const char*)nullptr;
-  if (!iconName || iconName[0] == 0) {
-    if (!haveLabel) {
-      // Existing system: every slot needs either icon or label.
-      Serial.println("[PAGECFG] slot missing both icon and label");
-      errMsg = "slot needs icon or label";
-      errAt  = "icon";
-      return false;
-    }
-    out.icon = 0;  // label-only slot
-  } else {
-    const auto* iconEntry = lookup(iconTable, iconName);
-    if (!iconEntry) {
-      Serial.printf("[PAGECFG] unknown icon \"%s\"\n", iconName);
-      errMsg = String("unknown icon \"") + iconName + "\"";
-      errAt  = "icon";
-      return false;
-    }
-    out.icon = iconEntry->val;
-  }
-
   const char* actionName = obj["action"] | (const char*)nullptr;
   const auto* actionEntry = lookup(actionTable, actionName);
   if (!actionEntry) {
@@ -538,6 +518,28 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
     return false;
   }
   out.action.kind = actionEntry->kind;
+
+  const char* iconName = obj["icon"] | (const char*)nullptr;
+  if (!iconName || iconName[0] == 0) {
+    if (!haveLabel && actionEntry->kind != ActionKind::None) {
+      // Every slot needs either icon or label, except a `none` slot,
+      // which may be blank (it does nothing when pressed).
+      Serial.println("[PAGECFG] slot missing both icon and label");
+      errMsg = "slot needs icon or label";
+      errAt  = "icon";
+      return false;
+    }
+    out.icon = 0;  // label-only or blank none slot
+  } else {
+    const auto* iconEntry = lookup(iconTable, iconName);
+    if (!iconEntry) {
+      Serial.printf("[PAGECFG] unknown icon \"%s\"\n", iconName);
+      errMsg = String("unknown icon \"") + iconName + "\"";
+      errAt  = "icon";
+      return false;
+    }
+    out.icon = iconEntry->val;
+  }
 
   switch (actionEntry->kind) {
     case ActionKind::Key: {
@@ -671,6 +673,7 @@ static bool resolveBinding(JsonObjectConst obj, Binding& out,
       }
       break;
     }
+    case ActionKind::None:
     case ActionKind::ToggleScroll:
     case ActionKind::ToggleDrag:
     case ActionKind::NavPrev:
