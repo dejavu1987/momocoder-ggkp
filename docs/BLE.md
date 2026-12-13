@@ -8,17 +8,22 @@ this doc focuses only on the BLE layer.
 
 | Layer | Provider | Where it lives |
 |---|---|---|
-| Application HID | `BLECombo` (forked fork of ESP32-BLE-Combo) | `.pio/libdeps/esp32-s3/BLECombo/` |
-| GATT / HID-over-GATT | NimBLE-Arduino | `lib_deps` |
+| Application HID | `BLECombo` (ESP32-BLE-Combo 0.2.2, vendored and patched) | `lib/BLECombo/` |
+| GATT / HID-over-GATT | NimBLE-Arduino, pinned to 1.4.1 | `lib_deps` |
 | Controller / host | Arduino-ESP32 BLE stack on NimBLE | framework |
 
-`BLECombo` is **two** HID devices in one GATT server: a keyboard HID
-(`KEYBOARD_ID`, with output report for caps-lock LED state and a separate
-media-keys input report) and a mouse HID (`MOUSE_ID`). Each gets its own
-PnP record, vendor/product IDs, and HID info — they advertise as a single
-peripheral but the host sees two HID instances. The keyboard side mimics
-an Apple device (`vid=0x05ac`, `pid=0x820a`); the mouse side uses a
-generic `vid=0xe502 / pid=0xa111`.
+`BLECombo` is **one** HID service in one GATT server. Its report map
+carries three report IDs: keyboard (`KEYBOARD_ID` = 1, with an output
+report for caps-lock LED state), media keys (`MEDIA_KEYS_ID` = 2) and
+mouse (`MOUSE_ID` = 3). There is one PnP record, which mimics an Apple
+device (`vid=0x05ac`, `pid=0x820a`).
+
+Upstream built two full `NimBLEHIDDevice` instances (two HID, two Device
+Information and two Battery services). macOS then ran two HID clients
+against the device; when pairing started during discovery one of them
+failed, so only the mouse or only the keyboard came up. The vendored copy
+was patched to a single service on 2026-12-13. A host that paired with the
+old layout must Forget the device and pair again.
 
 Single global: `BLECombo bleCombo("MomoCoderGGKP")` declared in `main.cpp`,
 exposed via `extern BLECombo bleCombo;` in `globals.h`.
@@ -31,17 +36,19 @@ pinMode/attachInterrupt for 9 buttons (FALLING, IRAM_ATTR ISR)
 bleCombo.begin()
   NimBLEDevice::init("MomoCoderGGKP")
   create NimBLEServer, register `this` (BLECombo) as server callbacks
-  build two NimBLEHIDDevice instances (mouse + keyboard)
-  install HID report descriptors (hidReportDescriptorMouse/Keyboard)
+  build one NimBLEHIDDevice (keyboard, media-key and mouse reports)
   NimBLEDevice::setSecurityAuth(true, true, true)   ← library default
-  startServices() on both HID instances
+  install one report map (keyboard descriptor + mouse descriptor)
+  startServices()
   advertising->setAppearance(GENERIC_HID)
-  advertising->addServiceUUID(<mouse>); addServiceUUID(<keyboard>)
+  advertising->addServiceUUID(<hid>)
   advertising->setScanResponse(false)
   advertising->start()                              ← advertising live HERE
   hid->setBatteryLevel(_batteryLevel)
 NimBLEDevice::setSecurityAuth(bond=true, mitm=false, sc=true)  ← our override
 NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT)
+NimBLEDevice::setSecurityInitKey(ENC | ID)
+NimBLEDevice::setSecurityRespKey(ENC | ID)
 Wire.begin(SDA, SCL); mpuWake(); wifiConfigsBegin(); pagesConfigBegin();
 settingsBegin(); displaySetup(...)
 ```
@@ -101,11 +108,23 @@ the LED, or kick re-advertising. We do all of that by polling.
 | MITM | `false` | keypad has no display / no keyboard input for passkey |
 | SC (Secure Connections) | `true` | LE Secure Connections, ECDH-based |
 | IO capability | `NO_INPUT_NO_OUTPUT` | forces "Just Works" pairing |
+| Key distribution (both directions) | `ENC \| ID` | makes the host wait for our keys, see below |
 
 This is the standard "no-display HID" profile. macOS originally tried
 to drive us through a passkey workflow because the library default left
 IO cap at `DisplayOnly` — overriding to `NO_INPUT_NO_OUTPUT` after
 `bleCombo.begin()` fixed it.
+
+Key distribution matters on macOS (found 2026-12-13; do not undo without
+testing again). With the NimBLE default the device distributes no keys
+and the host sends its identity key. macOS sends those messages the
+moment the link encrypts, and NimBLE 1.4.1 rejects them if they arrive
+before it has processed the encryption event: it answers "pairing
+failed" and never stores the bond, while the Mac reports success. Every
+later reconnect then fails on the Mac with status 706 (key missing), and
+its HID setup stalls so only some inputs work. Because the device now
+distributes its own encryption and identity keys, the host has to wait
+for them first and the race is gone.
 
 Bond storage is managed entirely by NimBLE-Arduino: writes hit NVS in a
 NimBLE-owned namespace. Active bond count is `NimBLEDevice::getNumBonds()`;
@@ -222,7 +241,7 @@ gyro deltas to the wheel/hWheel parameters of `mouseMove` instead of x/y.
 In `loop()`, only when `bleCombo.isConnected() && mouseEnabled`:
 
 ```c++
-i2cRead(0x3B, i2cData, 14);
+if (i2cRead(0x3B, i2cData, 14) != 0) { /* skip, back off 100 ms */ }
 gyroX = i2cData[8..9] (scaled);  gyroZ = i2cData[12..13] (scaled);
 if (scrollEnabled && (gyroX || gyroZ))
     bleCombo.mouseMove(0, 0, gyroX, gyroZ);   // wheel + hWheel
@@ -235,6 +254,14 @@ delay(mouseMoveDelay);
 `Page::Settings` for live sensitivity tuning, otherwise comes from the
 per-page JSON flag `mouse_enabled`). The MPU6050 is woken/slept on
 transitions so I²C reads aren't wasted on non-mouse pages.
+
+A failed read is never retried in a loop. The shared I²C bus on this
+board drops out now and then, and the old `while (i2cRead(...));` froze
+buttons, the OLED and connection handling for as long as it did (17 s
+seen). Now the sample is skipped, the next read waits
+`MPU_RETRY_BACKOFF_MS` (100 ms), and the fault is reported to
+`displayNoteBusFault()` so the OLED is re-initialised once the bus is
+healthy again.
 
 ### TypeString (`ActionKind::TypeString`)
 
@@ -298,20 +325,14 @@ BLE host task service notifications faster.
 the companion app). Wi-Fi creds are per-saved-config in NVS, not tied
 to BLE state.
 
-### Deep sleep
+### No deep sleep
 
-`esp_deep_sleep_start()` is called from `loop()` after the
-disconnected/connected idle timeout (`IDLE_SLEEP_DISCONNECTED_MS =
-120 s`, `IDLE_SLEEP_CONNECTED_MS = 60 s`) when `!anyModeActive()`. We
-do **not** call `bleCombo.end()` before sleeping — deep sleep powers
-the BT controller off implicitly, and the host sees the link drop
-abruptly. On wake (BTN_A via `ext0` on `GPIO_NUM_6`), `setup()` runs
-fresh and re-initializes the whole stack; if a bond exists the host
-will re-attach within a few seconds.
-
-`anyModeActive()` returns true while WifiSetup is non-Idle or the editor
-is `Starting/Running/Stopping`, suppressing both OLED-power-save and
-deep-sleep. `Failed` is deliberately excluded.
+The device never deep-sleeps and the OLED never powers down (both removed
+2026-12-13). Each deep sleep cut the link without warning and the host
+had to reconnect after the wake; the OLED wake was unreliable too. BLE
+now stays up for as long as the device has power. After a restart
+`setup()` builds the stack again, and a bonded host reconnects by itself
+within a few seconds.
 
 ## Threading model
 
@@ -389,7 +410,7 @@ intrusiveness:
    NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
    NimBLEDevice::startAdvertising();
    ```
-2. **Patch the fork**: move `setSecurityAuth` to *before* `advertising->start()`
+2. **Patch `lib/BLECombo`**: move `setSecurityAuth` to *before* `advertising->start()`
    in `BLECombo::begin()`, and expose `setSecurityIOCap` as a hook so we
    don't need a global override.
 
@@ -408,9 +429,9 @@ compiler is technically allowed to hoist the read out of the polling
 loop. We've seen no symptoms, but it's a latent bug.
 
 Fix: change to `std::atomic<bool> _connected{false};` in `BLECombo.h`, or
-patch with `volatile bool _connected = false;`. Lives in the fork.
+patch with `volatile bool _connected = false;`. Lives in the vendored library.
 
-`.pio/libdeps/esp32-s3/BLECombo/BLECombo.h:48`.
+`lib/BLECombo/BLECombo.h:48`.
 
 ## P1 — Drag toggle while disconnected leaves dangling `_buttons`
 
@@ -492,7 +513,7 @@ optimal for HID latency. We don't appear to have iOS-side reports
 currently, but worth tuning. Same file has `setScanResponse(false)`
 because of a multi-device issue — fine to leave.
 
-`.pio/libdeps/esp32-s3/BLECombo/BLECombo.cpp:61-69`.
+`lib/BLECombo/BLECombo.cpp` (the commented-out `setMinPreferred` / `setMaxPreferred` calls).
 
 ## P2 — No TX power configuration
 
@@ -501,33 +522,6 @@ supports up to +9 dBm. Range is acceptable but could be improved for the
 across-the-room HID use case.
 
 `NimBLEDevice::setPower(ESP_PWR_LVL_P9, ESP_BLE_PWR_TYPE_ADV);`
-
-## P2 — Deep sleep doesn't `bleCombo.end()` first
-
-```c++
-if (… idle …) {
-  delay(DEEP_SLEEP_HOLD_MS);   // 2 s
-  esp_deep_sleep_start();
-}
-```
-
-Powering down the controller without first stopping advertising or
-disconnecting means the host sees a hard link drop. Hosts recover, but
-the OS may log it as an error and (on macOS) leave the device in a
-"reconnecting…" state for a few seconds longer than necessary.
-
-A clean shutdown:
-
-```c++
-NimBLEDevice::stopAdvertising();
-auto *server = NimBLEDevice::getServer();
-if (server && server->getConnectedCount() > 0)
-  server->disconnect(server->getPeerInfo(0).getConnHandle());
-delay(50);  // let the disconnect notify flush
-esp_deep_sleep_start();
-```
-
-`main.cpp:544-551`.
 
 ## P2 — `onConnect` / `onDisconnect` don't drive our state machine
 
@@ -576,18 +570,13 @@ the pairing window) and something that effectively refuses pairing
 (e.g. `DISPLAY_ONLY` with a passkey that's never shown) outside it.
 Heavy-handed and not currently warranted.
 
-## P3 — `BLECombo` fork is unmaintained
+## Done — `BLECombo` is vendored
 
-The repo at `earthicko/ESP32-BLE-Combo` hasn't seen upstream updates
-relevant to our use, and several issues above live in fork code:
-
-- `_connected` thread-safety (P0)
-- Security config order in `begin()` (P0)
-- iOS conn-interval hints commented out (P2)
-
-Long-term: switch to `T-vK/ESP32-BLE-Combo` (more active), or vendor a
-local copy in `lib/` and patch it ourselves. The library is small
-(~600 lines), so vendoring is cheap.
+The library was copied from `earthicko/ESP32-BLE-Combo` 0.2.2 into
+`lib/BLECombo` on 2026-12-13 and patched to expose one HID service (see
+*Stack*). The library issues above (`_connected` thread-safety, security
+order in `begin()`, connection-interval hints) can now be fixed in place.
+NimBLE-Arduino is pinned to 1.4.1 because the library uses the 1.x API.
 
 ## P3 — `mouseMove` internal `delayMillis(7)` is per-call
 
@@ -611,10 +600,8 @@ pacing, so the library's delay is redundant.
 | 5 | P1 | `forgetAllBonds` deletes bonds even if disconnect timed out | `main.cpp:166-171` |
 | 6 | P2 | No iOS conn-interval hints | library `BLECombo.cpp:61-69` |
 | 7 | P2 | TX power not configured | (any setup) |
-| 8 | P2 | Deep sleep doesn't tear down BLE cleanly | `main.cpp:544-551` |
-| 9 | P2 | Server callbacks don't drive state machine | (architectural) |
-| 10 | P2 | `disconnectActivePeer` blocks loop up to 1 s | `main.cpp:143-152` |
-| 11 | P3 | Hard-coded battery level | (lifecycle) |
-| 12 | P3 | Accept-all pairing | (security model) |
-| 13 | P3 | Library fork unmaintained | `lib_deps` |
-| 14 | P3 | Redundant per-`mouseMove` library delay | library + our pacing |
+| 8 | P2 | Server callbacks don't drive state machine | (architectural) |
+| 9 | P2 | `disconnectActivePeer` blocks loop up to 1 s | `main.cpp:143-152` |
+| 10 | P3 | Hard-coded battery level | (lifecycle) |
+| 11 | P3 | Accept-all pairing | (security model) |
+| 12 | P3 | Redundant per-`mouseMove` library delay | library + our pacing |

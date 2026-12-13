@@ -20,6 +20,8 @@ void displaySetup(int sda, int scl);
 // Toggle SSD1306 display-off (power save) mode. RAM is preserved, so the
 // previous frame is shown again when waking — no repaint required.
 void displaySetPowerSave(bool save);
+void displayBusWatch();      // call from loop(): re-inits the panel after an I2C fault
+void displayNoteBusFault();  // report an I2C failure seen elsewhere (MPU6050 reads)
 
 // Set SSD1306 contrast register (0x81), value 0-255. Lower = dimmer + less
 // active current. Default applied in displaySetup() is BRIGHTNESS_MID.

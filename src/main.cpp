@@ -16,7 +16,6 @@ BLECombo bleCombo("MomoCoderGGKP");
 
 #include <esp_bt_device.h> // Additional BLE functionaity
 #include <esp_bt_main.h>   // Additional BLE functionaity
-#include <esp_sleep.h>     // Additional BLE functionaity
 
 #define I2C_SCL 1
 #define I2C_SDA 2
@@ -37,27 +36,11 @@ BLECombo bleCombo("MomoCoderGGKP");
 
 // Loop timing
 constexpr unsigned long DEBOUNCE_MS = 200;
-constexpr unsigned long OLED_IDLE_MS                = 30000UL;
-constexpr unsigned long IDLE_SLEEP_CONNECTED_MS    = 60000UL;
-constexpr unsigned long IDLE_SLEEP_DISCONNECTED_MS = 120000UL;
-
-static unsigned long idleTimeoutMs(ConnState s) {
-  return (s == ConnState::Connected) ? IDLE_SLEEP_CONNECTED_MS
-                                     : IDLE_SLEEP_DISCONNECTED_MS;
-}
-
-// Returns true while any network-active mode is running, so OLED idle and
-// deep-sleep timers are suppressed. Failed is deliberately excluded — once
-// the editor has failed the device is idle and normal timeouts resume.
-static bool anyModeActive() {
-  return wifiSetupIsActive() ||
-         editorPageGetPhase() == EditorPhase::Running ||
-         editorPageGetPhase() == EditorPhase::Starting ||
-         editorPageGetPhase() == EditorPhase::Stopping;
-}
+// No idle power saving: the OLED stays on and the device never deep-sleeps.
+// Both were removed on request (2026-12-13) because the OLED wake was
+// unreliable and each deep sleep dropped the BLE link.
 
 constexpr unsigned long DISCONNECT_TIMEOUT_MS = 1000;
-constexpr unsigned long DEEP_SLEEP_HOLD_MS = 2000;
 constexpr unsigned long SCROLL_PAUSE_MS = 50;
 
 struct LedPulse {
@@ -105,7 +88,6 @@ void transitionTo(ConnState newState) {
   Serial.print(" -> ");
   Serial.println(static_cast<int>(newState));
   connState = newState;
-
   if (newState == ConnState::Connecting || newState == ConnState::Discoverable) {
     auto *adv = NimBLEDevice::getAdvertising();
     if (adv && !adv->isAdvertising()) {
@@ -195,10 +177,20 @@ void setup(void) {
   // intermittently. HID devices without a display want Just Works pairing.
   NimBLEDevice::setSecurityAuth(/*bond=*/true, /*mitm=*/false, /*sc=*/true);
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_NO_INPUT_OUTPUT);
+  // Distribute our identity key as well as asking for the host's. With the
+  // NimBLE default (we send nothing, the host sends its identity) macOS sends
+  // its key messages the instant the link encrypts, and NimBLE 1.4.1 rejects
+  // them if they arrive before it has processed the encryption event: it
+  // answers "pairing failed", drops the pairing and never stores the bond,
+  // while the Mac believes pairing succeeded. When we have keys to send, the
+  // host must wait for ours first, which removes the race.
+  NimBLEDevice::setSecurityInitKey(BLE_SM_PAIR_KEY_DIST_ENC |
+                                   BLE_SM_PAIR_KEY_DIST_ID);
+  NimBLEDevice::setSecurityRespKey(BLE_SM_PAIR_KEY_DIST_ENC |
+                                   BLE_SM_PAIR_KEY_DIST_ID);
   Serial.println("[INFO]: Starting BLE");
   Wire.begin(I2C_SDA, I2C_SCL);
 
-  esp_sleep_enable_ext0_wakeup(GPIO_NUM_6, LOW);
   Serial.println("[INFO]: Starting AirMouse");
   mpuWake();
 
@@ -212,12 +204,12 @@ void setup(void) {
 bool mouseEnabled = false;
 bool scrollEnabled = false;
 bool dragEnabled = false;
-bool oledAsleep = false;
 
 // Page-name banner. millis() deadline; 0 means inactive. The banner's
-// rising-edge is set by pageBannerShow() (called from Pages.cpp nav arms
-// and the OLED-wake path here); it expires implicitly by time.
+// rising-edge is set by pageBannerShow() (called from Pages.cpp nav arms);
+// it expires implicitly by time.
 constexpr unsigned long PAGE_BANNER_MS = 1400;
+constexpr unsigned long MPU_RETRY_BACKOFF_MS = 100;
 static unsigned long pageBannerUntilMs = 0;
 void pageBannerShow() {
   if (!isUserPage(currentPage)) return;
@@ -408,7 +400,6 @@ void renderPage(const DisplayState &s) {
 }
 
 void printPage() {
-  if (oledAsleep) return;
   static DisplayState last = {ConnState::Booting, Page::User0,
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
@@ -476,18 +467,7 @@ void loop(void) {
     prevMouseEnabled = mouseEnabled;
   }
 
-  if (pressedButton != -1 && oledAsleep) {
-    // First press after OLED sleep just wakes the screen — swallow it so the
-    // user doesn't accidentally trigger an action they couldn't see.
-    Serial.print("[AUTO] OLED wake (button GPIO ");
-    Serial.print(pressedButton);
-    Serial.println(")");
-    displaySetPowerSave(false);
-    oledAsleep = false;
-    pageBannerShow();   // remind the user which page they're on
-    delay(DEBOUNCE_MS);
-    pressedButton = -1;
-  } else if (pressedButton != -1) {
+  if (pressedButton != -1) {
     if (wifiSetupIsActive()) {
       wifiSetupHandleButton(pressedButton);
     } else if (connState == ConnState::Connected) {
@@ -510,45 +490,33 @@ void loop(void) {
     pressedButton = -1;
   }
   if (bleCombo.isConnected()) {
-    if (mouseEnabled) {
-      while (i2cRead(0x3B, i2cData, 14))
-        ;
+    // A failed MPU6050 read must not hold up loop(): the old unbounded retry
+    // froze buttons, the OLED and connection handling for as long as the bus
+    // misbehaved (17 s observed). Skip the sample and back off instead.
+    static unsigned long mpuRetryAtMs = 0;
+    if (mouseEnabled && (long)(millis() - mpuRetryAtMs) >= 0) {
+      if (i2cRead(0x3B, i2cData, 14) != 0) {
+        mpuRetryAtMs = millis() + MPU_RETRY_BACKOFF_MS;
+        displayNoteBusFault();
+      } else {
+        gyroX = ((i2cData[8] << 8) | i2cData[9]);
+        gyroZ = ((i2cData[12] << 8) | i2cData[13]);
 
-      gyroX = ((i2cData[8] << 8) | i2cData[9]);
-      gyroZ = ((i2cData[12] << 8) | i2cData[13]);
+        gyroX = (gyroX + 2.5 * mouseSensitivity) / mouseSensitivity;
+        gyroZ = gyroZ / mouseSensitivity;
 
-      gyroX = (gyroX + 2.5 * mouseSensitivity) / mouseSensitivity;
-      gyroZ = gyroZ / mouseSensitivity;
-
-      if (scrollEnabled && (gyroX || gyroZ)) {
-        bleCombo.mouseMove(0, 0, gyroX, gyroZ);
-        delay(SCROLL_PAUSE_MS);
-      } else if (gyroX || gyroZ) {
-        bleCombo.mouseMove(gyroZ, gyroX);
+        if (scrollEnabled && (gyroX || gyroZ)) {
+          bleCombo.mouseMove(0, 0, gyroX, gyroZ);
+          delay(SCROLL_PAUSE_MS);
+        } else if (gyroX || gyroZ) {
+          bleCombo.mouseMove(gyroZ, gyroX);
+        }
+        delay(mouseMoveDelay);
       }
-      delay(mouseMoveDelay);
     }
   }
   updateLed(connState);
 
-  if (!oledAsleep && connState != ConnState::Booting &&
-      !anyModeActive() &&
-      millis() - lastButtonPressTime >= OLED_IDLE_MS) {
-    Serial.print("[AUTO] OLED power save (idle ");
-    Serial.print(OLED_IDLE_MS);
-    Serial.println(" ms)");
-    displaySetPowerSave(true);
-    oledAsleep = true;
-  }
-
-  if (connState != ConnState::Booting && !anyModeActive() &&
-      millis() - lastButtonPressTime >= idleTimeoutMs(connState)) {
-    Serial.print("[AUTO] Deep sleep (idle ");
-    Serial.print(idleTimeoutMs(connState));
-    Serial.println(" ms), waiting for ext0 wake on GPIO6");
-    delay(DEEP_SLEEP_HOLD_MS);
-    esp_deep_sleep_start();
-  }
-
   printPage();
+  displayBusWatch();
 }
