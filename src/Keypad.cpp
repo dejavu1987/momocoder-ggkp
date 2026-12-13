@@ -9,7 +9,9 @@ volatile unsigned long lastButtonPressTime = 0;
 const int buttonNames[NUM_BUTTONS] = {BTN_LT, BTN_RT, BTN_UP, BTN_DN, BTN_A,
                                       BTN_B,  BTN_C,  BTN_D,  BTN_OK};
 
-Page currentPage = Page::User0;
+// Kept in RTC memory so a deep-sleep wake returns to the page the user was
+// on. Any other reset (power-on, flash, crash) reloads the initial value.
+RTC_DATA_ATTR Page currentPage = Page::User0;
 
 volatile int pressedButton = -1;
 

@@ -58,6 +58,10 @@ static bool anyModeActive() {
 // All nine pins are RTC GPIOs on the ESP32-S3. The RTC peripheral domain
 // stays powered so the RTC pull-ups keep the idle pins high.
 static void enterDeepSleep() {
+  // currentPage survives deep sleep (RTC memory). Do not wake on a system
+  // page (Editor/Wifi/Settings): fall back to the first user page.
+  if (!isUserPage(currentPage)) currentPage = Page::User0;
+
   uint64_t wakeMask = 0;
   for (int i = 0; i < NUM_BUTTONS; i++) {
     gpio_num_t pin = static_cast<gpio_num_t>(buttonNames[i]);
@@ -188,7 +192,10 @@ void forgetAllBonds() {
 
 void setup(void) {
   Serial.begin(115200);
-  delay(2000);
+  // The pause only lets the USB host enumerate the CDC port so early boot
+  // logs are visible. Skip it on a deep-sleep wake so the keypad is usable
+  // sooner.
+  if (esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_EXT1) delay(2000);
   Serial.println("[INFO]: Serial initialized");
 
   // Set the RGB pins as outputs
@@ -233,6 +240,9 @@ void setup(void) {
   settingsBegin();
   wifiPageRefresh();
   displaySetup(I2C_SDA, I2C_SCL);
+
+  // After a deep-sleep wake the page is restored, so name it on the OLED.
+  if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_EXT1) pageBannerShow();
 }
 
 bool mouseEnabled = false;
