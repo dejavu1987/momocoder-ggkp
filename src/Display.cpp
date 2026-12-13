@@ -24,13 +24,18 @@ void displaySetup(int sda, int scl) {
   u8g2.sendBuffer();
 }
 
+static bool powerSaved = false;
+
 void displaySetPowerSave(bool save) {
+  powerSaved = save;
   u8g2.setPowerSave(save ? 1 : 0);
 }
 
 // --- I2C fault recovery -----------------------------------------------------
-// This board's shared I2C bus drops out now and then (MPU6050 reads fail in
-// bursts, and the SSD1306 comes back blank: it has lost its configuration).
+// The shared I2C bus used to drop out (MPU6050 reads failed in bursts, and
+// the SSD1306 came back blank: it had lost its configuration). The cause was
+// a loose OLED contact; soldering the display fixed it (2026-12-13). This
+// stays as a safety net.
 // Nothing used to turn the panel on again, so it stayed dark until the next
 // reboot. Watch for trouble with a write-only address probe (no status reads),
 // and once the bus has been healthy again for a moment, re-initialise the
@@ -62,7 +67,7 @@ void displayBusWatch() {
   busOkStreak = 0;
   Serial.println("[OLED] I2C bus recovered after a fault, re-initialising panel");
   u8g2.initDisplay();
-  u8g2.setPowerSave(0);
+  u8g2.setPowerSave(powerSaved ? 1 : 0);   // stay dark if the OLED is asleep
   u8g2.setContrast(currentBrightness);
   u8g2.sendBuffer();
 }

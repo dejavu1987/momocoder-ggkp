@@ -126,6 +126,10 @@ its HID setup stalls so only some inputs work. Because the device now
 distributes its own encryption and identity keys, the host has to wait
 for them first and the race is gone.
 
+Checked on the device (2026-12-13): it reconnects on every boot, and
+after three Forget-and-pair rounds keyboard and mouse both worked each
+time.
+
 Bond storage is managed entirely by NimBLE-Arduino: writes hit NVS in a
 NimBLE-owned namespace. Active bond count is `NimBLEDevice::getNumBonds()`;
 nuke them all with `NimBLEDevice::deleteAllBonds()`. The firmware doesn't
@@ -255,8 +259,9 @@ delay(mouseMoveDelay);
 per-page JSON flag `mouse_enabled`). The MPU6050 is woken/slept on
 transitions so I²C reads aren't wasted on non-mouse pages.
 
-A failed read is never retried in a loop. The shared I²C bus on this
-board drops out now and then, and the old `while (i2cRead(...));` froze
+A failed read is never retried in a loop. The I²C bus used to drop out
+(a loose OLED contact, fixed by soldering the display on 2026-12-13),
+and the old `while (i2cRead(...));` froze
 buttons, the OLED and connection handling for as long as it did (17 s
 seen). Now the sample is skipped, the next read waits
 `MPU_RETRY_BACKOFF_MS` (100 ms), and the fault is reported to
@@ -325,14 +330,23 @@ BLE host task service notifications faster.
 the companion app). Wi-Fi creds are per-saved-config in NVS, not tied
 to BLE state.
 
-### No deep sleep
+### Deep sleep
 
-The device never deep-sleeps and the OLED never powers down (both removed
-2026-12-13). Each deep sleep cut the link without warning and the host
-had to reconnect after the wake; the OLED wake was unreliable too. BLE
-now stays up for as long as the device has power. After a restart
-`setup()` builds the stack again, and a bonded host reconnects by itself
-within a few seconds.
+`enterDeepSleep()` in `main.cpp` runs after 60 s without a button press
+(`IDLE_SLEEP_MS`, the same whether connected or not) when
+`!anyModeActive()`. We do **not** call `bleCombo.end()` first: deep sleep
+powers the BT controller off and the host sees the link drop. Any of the
+nine buttons wakes the chip (`ext1`, any pin low). A wake is a full
+reboot: `setup()` builds the stack again and a bonded host reconnects by
+itself within a few seconds.
+
+`anyModeActive()` is true while WifiSetup is non-Idle or the editor is
+`Starting/Running/Stopping`; it holds off both the OLED power save (30 s)
+and deep sleep. `Failed` is deliberately excluded.
+
+Sleep was removed for a few hours on 2026-12-13 because reconnects after
+a wake failed. The cause was the missing bond (see *Pairing and
+bonding*), not sleep itself.
 
 ## Threading model
 

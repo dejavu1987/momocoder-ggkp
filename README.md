@@ -86,7 +86,7 @@ You get a 3×3 grid per page. Click a key to choose its icon (or a short text la
 
 Actions: key (with Shift/Ctrl/Alt/GUI), media key, mouse click, scroll and drag toggles, page next/previous, Wi-Fi request, type text (a picker of up to 8 snippets) and **none** (a blank key that does nothing; the only one that needs no icon).
 
-Press OK again, change page, or long-press A to stop the editor.
+Press OK again, change page, or long-press A to stop the editor. The device stays awake while it runs.
 
 ### Wifi page
 
@@ -108,12 +108,13 @@ A list of saved networks. A/B/C/D pick a row, LT/RT page through, OK confirms.
 
 The air mouse is on while Settings is open, so you can try changes. Settings are kept across restarts.
 
-## Bluetooth and LED
+## Bluetooth, LED and sleep
 
 - It pairs with one computer at a time. If the link drops, OK (pair again) and A (forget all) work from any page.
 - The red LED blinks quickly while waiting to pair, pulses slowly while reconnecting, and is off when connected.
-- The screen stays on and the device does not sleep, so switch it off when it runs from the battery.
-- After a restart it reconnects to the paired computer by itself; there is no Connect button to press on a Mac.
+- The screen turns off after 30 s without a press; the first press only wakes it.
+- The device sleeps after 1 minute without a press. Press any key to wake it.
+- After a restart or a wake it reconnects to the paired computer by itself; there is no Connect button to press on a Mac.
 
 ## Development
 

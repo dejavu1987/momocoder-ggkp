@@ -16,6 +16,8 @@ BLECombo bleCombo("MomoCoderGGKP");
 
 #include <esp_bt_device.h> // Additional BLE functionaity
 #include <esp_bt_main.h>   // Additional BLE functionaity
+#include <esp_sleep.h>
+#include <driver/rtc_io.h>
 
 #define I2C_SCL 1
 #define I2C_SDA 2
@@ -36,9 +38,41 @@ BLECombo bleCombo("MomoCoderGGKP");
 
 // Loop timing
 constexpr unsigned long DEBOUNCE_MS = 200;
-// No idle power saving: the OLED stays on and the device never deep-sleeps.
-// Both were removed on request (2026-12-13) because the OLED wake was
-// unreliable and each deep sleep dropped the BLE link.
+// Idle power saving, both timed from the last button press: the OLED goes
+// into power save after OLED_IDLE_MS and the chip deep-sleeps after
+// IDLE_SLEEP_MS. Any button wakes either one.
+constexpr unsigned long OLED_IDLE_MS  = 30000UL;
+constexpr unsigned long IDLE_SLEEP_MS = 60000UL;
+constexpr unsigned long DEEP_SLEEP_HOLD_MS = 200;
+
+// True while a network mode is running, so the idle timers are held off.
+// Failed is left out on purpose: a failed editor is idle.
+static bool anyModeActive() {
+  return wifiSetupIsActive() ||
+         editorPageGetPhase() == EditorPhase::Running ||
+         editorPageGetPhase() == EditorPhase::Starting ||
+         editorPageGetPhase() == EditorPhase::Stopping;
+}
+
+// Deep sleep with every keypad button as a wake source (ext1, any pin low).
+// All nine pins are RTC GPIOs on the ESP32-S3. The RTC peripheral domain
+// stays powered so the RTC pull-ups keep the idle pins high.
+static void enterDeepSleep() {
+  uint64_t wakeMask = 0;
+  for (int i = 0; i < NUM_BUTTONS; i++) {
+    gpio_num_t pin = static_cast<gpio_num_t>(buttonNames[i]);
+    rtc_gpio_pullup_en(pin);
+    rtc_gpio_pulldown_dis(pin);
+    wakeMask |= 1ULL << buttonNames[i];
+  }
+  esp_sleep_pd_config(ESP_PD_DOMAIN_RTC_PERIPH, ESP_PD_OPTION_ON);
+  esp_sleep_enable_ext1_wakeup(wakeMask, ESP_EXT1_WAKEUP_ANY_LOW);
+  mpuSleep();
+  displaySetPowerSave(true);
+  Serial.flush();
+  delay(DEEP_SLEEP_HOLD_MS);
+  esp_deep_sleep_start();
+}
 
 constexpr unsigned long DISCONNECT_TIMEOUT_MS = 1000;
 constexpr unsigned long SCROLL_PAUSE_MS = 50;
@@ -204,10 +238,11 @@ void setup(void) {
 bool mouseEnabled = false;
 bool scrollEnabled = false;
 bool dragEnabled = false;
+bool oledAsleep = false;
 
 // Page-name banner. millis() deadline; 0 means inactive. The banner's
-// rising-edge is set by pageBannerShow() (called from Pages.cpp nav arms);
-// it expires implicitly by time.
+// rising-edge is set by pageBannerShow() (called from Pages.cpp nav arms
+// and the OLED-wake path here); it expires implicitly by time.
 constexpr unsigned long PAGE_BANNER_MS = 1400;
 constexpr unsigned long MPU_RETRY_BACKOFF_MS = 100;
 static unsigned long pageBannerUntilMs = 0;
@@ -400,6 +435,7 @@ void renderPage(const DisplayState &s) {
 }
 
 void printPage() {
+  if (oledAsleep) return;
   static DisplayState last = {ConnState::Booting, Page::User0,
                               false, false, -1, -1,
                               0xFFFF, -2, 0xFFFF, 0xFFFF,
@@ -467,7 +503,18 @@ void loop(void) {
     prevMouseEnabled = mouseEnabled;
   }
 
-  if (pressedButton != -1) {
+  if (pressedButton != -1 && oledAsleep) {
+    // The first press after OLED sleep only wakes the screen, so the user
+    // does not trigger an action they could not see.
+    Serial.print("[AUTO] OLED wake (button GPIO ");
+    Serial.print(pressedButton);
+    Serial.println(")");
+    displaySetPowerSave(false);
+    oledAsleep = false;
+    pageBannerShow();   // remind the user which page they're on
+    delay(DEBOUNCE_MS);
+    pressedButton = -1;
+  } else if (pressedButton != -1) {
     if (wifiSetupIsActive()) {
       wifiSetupHandleButton(pressedButton);
     } else if (connState == ConnState::Connected) {
@@ -516,6 +563,18 @@ void loop(void) {
     }
   }
   updateLed(connState);
+
+  const bool idleAllowed = connState != ConnState::Booting && !anyModeActive();
+  const unsigned long idleMs = millis() - lastButtonPressTime;
+  if (!oledAsleep && idleAllowed && idleMs >= OLED_IDLE_MS) {
+    Serial.println("[AUTO] OLED power save (idle 30 s)");
+    displaySetPowerSave(true);
+    oledAsleep = true;
+  }
+  if (idleAllowed && idleMs >= IDLE_SLEEP_MS) {
+    Serial.println("[AUTO] Deep sleep (idle 60 s), any button wakes");
+    enterDeepSleep();
+  }
 
   printPage();
   displayBusWatch();
